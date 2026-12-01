@@ -198,7 +198,6 @@
   
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
 
@@ -301,6 +300,7 @@
         <input type="text" id="webRoomInput" placeholder="Ej: SALA123">
         <button onclick="initWebConnection('host')" style="background:rgba(0,255,255,0.2);">Crear Sala Web (Host)</button>
         <button onclick="initWebConnection('join')" style="background:rgba(255,0,170,0.2); border-color:#ff00aa; color:#ff00aa;">Unirse a Sala Web (Guest)</button>
+        <div id="webStatusLabel" style="font-size:10px; color:#00ffaa; margin-top:4px; text-align:center;"></div>
       </div>
 
       <div id="btConfigGroup" style="display:none; margin-top:8px;">
@@ -457,6 +457,7 @@
     let player2Name = "Piloto Vega 🛸";
     let peer = null;
     let peerConn = null;
+    let isIntentionalPeerReset = false;
     let bluetoothDevice = null;
     let myAssignedColor = 'cyan';
     let generatedRecoveryCode = null;
@@ -563,27 +564,33 @@
     }
 
     function cleanupPeerSession() {
+      isIntentionalPeerReset = true;
       if (peerConn) {
-        try { peerConn.close(); } catch(e){}
+        try { peerConn.removeAllListeners(); peerConn.close(); } catch(e){}
         peerConn = null;
       }
       if (peer) {
-        try { peer.destroy(); } catch(e){}
+        try { peer.removeAllListeners(); peer.destroy(); } catch(e){}
         peer = null;
       }
+      setTimeout(() => { isIntentionalPeerReset = false; }, 100);
     }
 
     window.addEventListener('beforeunload', () => {
       cleanupPeerSession();
     });
 
-    function startSelectedGameMode() {
-      cleanupPeerSession();
+    function startSelectedGameMode(options = {}) {
+      const keepWebConn = Boolean(options.keepWebConn);
+      if (!keepWebConn) {
+        cleanupPeerSession();
+      }
+
       currentGameMode = document.getElementById('gameModeInput').value;
       timerSetting = document.getElementById('timerModeInput').value;
-      currentPieceModelSet = parseInt(document.getElementById('authPieceModelInput').value);
+      currentPieceModelSet = parseInt(document.getElementById('authPieceModelInput').value) || 1;
       
-      let pInput = document.getElementById('playerNameInput').value.trim() || "Piloto Sirius 🚀";
+      const pInput = document.getElementById('playerNameInput').value.trim() || "Piloto Sirius 🚀";
       player1Name = pInput;
 
       if (currentGameMode === 'ai') {
@@ -592,12 +599,22 @@
       } else if (currentGameMode === 'local') {
         player2Name = document.getElementById('opponentNameInput').value.trim() || "Piloto Vega 🛸";
         myAssignedColor = 'cyan';
+      } else if (currentGameMode === 'web') {
+        if (!keepWebConn) {
+          myAssignedColor = 'cyan';
+        }
+        if (!player2Name || player2Name === "Esperando Conexión...") {
+          player2Name = "Esperando Conexión...";
+        }
       } else {
-        player2Name = "Esperando Conexión...";
+        player2Name = "Piloto Bluetooth 📱";
+        myAssignedColor = 'cyan';
       }
 
       isGameOver = false;
       isChatLocked = false;
+      pendingPromotion = null;
+      document.getElementById('promotionGroup').style.display = 'none';
       stats = { cyan: { moves: 0, totalTime: 0 }, magenta: { moves: 0, totalTime: 0 } };
 
       if (currentGameMode === 'local') {
@@ -605,6 +622,9 @@
         const c2 = document.getElementById('player2ColorPicker').value;
         matCyan.color.setHex(parseInt(c1.replace('#', ''), 16));
         matMagenta.color.setHex(parseInt(c2.replace('#', ''), 16));
+      } else if (currentGameMode === 'web') {
+        const chosenHex = document.getElementById('playerColorPicker').value;
+        applyInitialPlayerColor(chosenHex);
       } else {
         const chosenHex = document.getElementById('playerColorPicker').value;
         applyInitialPlayerColor(chosenHex);
@@ -641,80 +661,86 @@
       startTurnTimer();
     }
 
-    function crearSalaMultijugador() {
-    const inputSala = document.getElementById('TU_INPUT_DE_CREAR_SALA');
-    if (inputSala) {
-        const numeroDeSala = inputSala.value.trim();
-
-        const peer = new Peer('multiversolabs-ajedrez-' + numeroDeSala); 
-
-        peer.on('open', (id) => {
-            console.log('Sala creada con éxito. ID:', id);
-        });
-
-        peer.on('connection', (conn) => {
-            window.conexionActiva = conn; 
-            configurarEscuchaDeRed();     
-            console.log('¡Oponente conectado a la partida!');
-        });
-    }
-}
-    function unirseSalaMultijugador() {
-    const inputUnirse = document.getElementById('TU_INPUT_DE_UNIRSE_SALA'); // <--- Reemplaza con el ID real de tu input para unirse
-    if (inputUnirse) {
-        const numeroDeSalaIngresado = inputUnirse.value.trim();
-
-        // Creamos un nodo temporal para el invitado
-        const peerCliente = new Peer(); 
-
-        peerCliente.on('open', (id) => {
-            const conn = peerCliente.connect('multiversolabs-ajedrez-' + numeroDeSalaIngresado);
-            
-            conn.on('open', () => {
-                window.conexionActiva = conn; // Guardamos la conexión activa
-                configurarEscuchaDeRed();     // Activamos el receptor de movimientos (Paso 4)
-                console.log('¡Conectado exitosamente con el anfitrión!');
+    function serializeBoardSnapshot() {
+      const serializedBoard = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = boardState[r][c];
+          if (piece) {
+            serializedBoard.push({
+              type: piece.userData.type,
+              color: piece.userData.color,
+              row: r,
+              col: c,
+              hasMoved: Boolean(piece.userData.hasMoved)
             });
-
-            conn.on('error', (err) => {
-                alert('No se pudo conectar a la sala. Verifica el número.');
-            });
-        });
+          }
+        }
+      }
+      return serializedBoard;
     }
-}
 
-    function movePieceUI(origenForzado, destinoForzado) {
-    const fromSelect = document.getElementById('fromCell');
-    const toSelect = document.getElementById('toCell');
+    function applyBoardSnapshot(serializedBoard, turnColor, epTarget = null) {
+      clearHighlights();
+      selectedPieceCoords = null;
+      pendingPromotion = null;
+      document.getElementById('promotionGroup').style.display = 'none';
 
-    const origen = origenForzado || (fromSelect ? fromSelect.value : null);
-    const destino = destinoForzado || (toSelect ? toSelect.value : null);
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (boardState[r][c]) {
+            scene.remove(boardState[r][c]);
+            boardState[r][c] = null;
+          }
+        }
+      }
 
-    if (!origen || !destino || origen === destino) return;
+      (serializedBoard || []).forEach(p => {
+        placePiece(p.type, p.color, p.row, p.col);
+        if (boardState[p.row][p.col]) {
+          boardState[p.row][p.col].userData.hasMoved = Boolean(p.hasMoved);
+        }
+      });
 
-    console.log(`Moviendo ficha de ${origen} a ${destino}`);
-
-    if (!origenForzado && window.conexionActiva && window.conexionActiva.open) {
-        window.conexionActiva.send({
-            tipo: 'MOVER_FICHA',
-            origen: origen,
-            destino: destino
-        });
+      currentTurn = turnColor || 'cyan';
+      enPassantTarget = epTarget || null;
+      updateAvailablePiecesUI();
+      startTurnTimer();
     }
-}
 
-function configurarEscuchaDeRed() {
-    if (window.conexionActiva) {
-        window.conexionActiva.on('data', (datos) => {
-            if (datos.tipo === 'MOVER_FICHA') {
-                movePieceUI(datos.origen, datos.destino);
-            }
-        });
+    function sendPeerPayload(payload) {
+      if (currentGameMode === 'web' && peerConn && peerConn.open) {
+        try {
+          peerConn.send(payload);
+          return true;
+        } catch (err) {
+          console.error('Error enviando paquete WebRTC:', err);
+          return false;
+        }
+      }
+      return false;
     }
-}
 
+    function sendSyncProfile() {
+      sendPeerPayload({
+        type: 'sync_profile',
+        role: myAssignedColor,
+        name: player1Name,
+        hexVal: document.getElementById('playerColorPicker').value,
+        modelSet: currentPieceModelSet
+      });
+    }
 
-// ==========================================
+    function sendSyncState() {
+      sendPeerPayload({
+        type: 'sync_state',
+        board: serializeBoardSnapshot(),
+        turn: currentTurn,
+        enPassantTarget: enPassantTarget,
+        stats: stats,
+        isChatLocked: isChatLocked
+      });
+    }
 
     function startTurnTimer() {
       if (timerSetting === 'off' || isGameOver) return;
@@ -769,34 +795,17 @@ function configurarEscuchaDeRed() {
 
       const setupArr = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
       for (let c = 0; c < 8; c++) {
-        // Cyan (Jugador Principal) en la parte INFERIOR (Filas 6 y 7)
         placePiece('p', 'cyan', 6, c);
         placePiece(setupArr[c], 'cyan', 7, c);
         
-        // Magenta (Oponente / IA) en la parte SUPERIOR (Filas 1 y 0)
         placePiece('p', 'magenta', 1, c);
         placePiece(setupArr[c], 'magenta', 0, c);
       }
     }
 
     function saveGameSession() {
-      const serializedBoard = [];
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const piece = boardState[r][c];
-          if (piece) {
-            serializedBoard.push({
-              type: piece.userData.type,
-              color: piece.userData.color,
-              row: r,
-              col: c,
-              hasMoved: piece.userData.hasMoved || false
-            });
-          }
-        }
-      }
       const gameState = {
-        board: serializedBoard,
+        board: serializeBoardSnapshot(),
         turn: currentTurn,
         mode: currentGameMode,
         assignedColor: myAssignedColor,
@@ -818,30 +827,12 @@ function configurarEscuchaDeRed() {
       if (!currentUser) currentUser = usersDB[0];
 
       currentGameMode = state.mode;
-      currentTurn = state.turn;
-      myAssignedColor = state.assignedColor;
+      myAssignedColor = state.assignedColor || 'cyan';
       currentPieceModelSet = state.modelSet || 1;
       player1Name = state.p1 || "Sirius 🚀";
       player2Name = state.p2 || "Vega 🛸";
 
-      clearHighlights();
-      selectedPieceCoords = null;
-
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          if (boardState[r][c]) {
-            scene.remove(boardState[r][c]);
-            boardState[r][c] = null;
-          }
-        }
-      }
-
-      state.board.forEach(p => {
-        placePiece(p.type, p.color, p.row, p.col);
-        if (boardState[p.row][p.col]) {
-          boardState[p.row][p.col].userData.hasMoved = p.hasMoved;
-        }
-      });
+      applyBoardSnapshot(state.board, state.turn || 'cyan', null);
 
       document.getElementById('auth-screen').style.display = 'none';
       const mC = document.getElementById('matrixCanvas');
@@ -869,41 +860,55 @@ function configurarEscuchaDeRed() {
     function applyInitialPlayerColor(hexVal) {
       const targetMat = myAssignedColor === 'cyan' ? matCyan : matMagenta;
       const colorInt = parseInt(hexVal.replace('#', ''), 16);
-      targetMat.color.setHex(colorInt);
+      if (!Number.isNaN(colorInt)) targetMat.color.setHex(colorInt);
     }
 
     function applySpecificMaterialColor(material, hexVal) {
-      const colorInt = parseInt(hexVal.replace('#', ''), 16);
-      material.color.setHex(colorInt);
+      if (!hexVal) return;
+      const cleanHex = hexVal.replace('#', '');
+      const colorInt = parseInt(cleanHex, 16);
+      if (!Number.isNaN(colorInt)) material.color.setHex(colorInt);
     }
 
-    // CONEXIÓN PEERJS OPTIMIZADA CON PREFIJO GLOBAL
+    function setWebStatus(msg) {
+      const el = document.getElementById('webStatusLabel');
+      if (el) el.innerText = msg || '';
+    }
+
+    // CONEXIÓN PEERJS UNIFICADA Y BLINDADA
     function initWebConnection(type) {
       const rawRoomId = document.getElementById('webRoomInput').value.trim();
       if (!rawRoomId) { alert("Escribe un código o nombre de Sala válido."); return; }
       
       const roomId = 'multiversolabs-chess-' + rawRoomId;
+      player1Name = document.getElementById('playerNameInput').value.trim() || "Piloto Sirius 🚀";
       currentGameMode = 'web';
       cleanupPeerSession();
+      setWebStatus(type === 'host' ? `Creando sala '${rawRoomId}'...` : `Conectando a '${rawRoomId}'...`);
 
       const peerConfig = {
         config: {
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
         }
       };
       
       if (type === 'host') {
+        myAssignedColor = 'cyan';
         peer = new Peer(roomId, peerConfig);
         
         peer.on('open', () => {
-          alert(`Sala Web creada: '${rawRoomId}'. Esperando oponente...`);
-          myAssignedColor = 'cyan';
-          startSelectedGameMode();
+          setWebStatus(`Sala '${rawRoomId}' activa. Esperando oponente...`);
+          startSelectedGameMode({ keepWebConn: true });
+          createChatSprite("SALA WEB ACTIVA", `Sala '${rawRoomId}' lista. Esperando a que se una el oponente...`, "#00ffff", false);
         });
 
         peer.on('error', (err) => {
+          setWebStatus('');
           if (err.type === 'unavailable-id') {
-            alert(`La sala '${rawRoomId}' ya está en uso. Prueba con otro número.`);
+            alert(`La sala '${rawRoomId}' ya está en uso. Prueba con otro código.`);
           } else {
             alert(`Error de red Web (Host): ${err.type}`);
           }
@@ -911,49 +916,41 @@ function configurarEscuchaDeRed() {
         });
 
         peer.on('connection', (conn) => {
+          if (peerConn && peerConn.open) {
+            try { conn.send({ type: 'error', message: 'La sala ya está llena.' }); } catch(e){}
+            setTimeout(() => { try { conn.close(); } catch(e){} }, 200);
+            return;
+          }
           peerConn = conn;
           setupPeerListeners();
-          alert("¡Oponente conectado a la sala estelar!");
-          setTimeout(() => {
-            if (peerConn && peerConn.open) {
-              peerConn.send({
-                type: 'sync_profile',
-                role: 'cyan',
-                name: player1Name,
-                hexVal: document.getElementById('playerColorPicker').value
-              });
-            }
-          }, 800);
+          conn.on('open', () => {
+            setWebStatus(`Oponente conectado a '${rawRoomId}'.`);
+            sendSyncProfile();
+            sendSyncState();
+            createChatSprite("ENLACE ESTABLECIDO", "¡Oponente conectado! Comienza la partida web.", "#00ffaa", false);
+          });
         });
 
       } else {
+        myAssignedColor = 'magenta';
         peer = new Peer(peerConfig);
 
         peer.on('open', () => {
-          peerConn = peer.connect(roomId);
+          peerConn = peer.connect(roomId, { reliable: true });
           setupPeerListeners();
-          myAssignedColor = 'magenta';
           
           peerConn.on('open', () => {
-            startSelectedGameMode();
+            setWebStatus(`Conectado a '${rawRoomId}'.`);
+            startSelectedGameMode({ keepWebConn: true });
             const sign = getCameraSign();
             camera.position.set(0, 8, 10 * sign);
             controls.update();
-
-            setTimeout(() => {
-              if (peerConn && peerConn.open) {
-                peerConn.send({
-                  type: 'sync_profile',
-                  role: 'magenta',
-                  name: player1Name,
-                  hexVal: document.getElementById('playerColorPicker').value
-                });
-              }
-            }, 800);
+            sendSyncProfile();
           });
         });
 
         peer.on('error', (err) => {
+          setWebStatus('');
           if (err.type === 'peer-unavailable') {
             alert(`La sala '${rawRoomId}' no existe o el Host aún no la ha creado.`);
           } else {
@@ -967,26 +964,33 @@ function configurarEscuchaDeRed() {
     function setupPeerListeners() {
       if (!peerConn) return;
       peerConn.on('data', (data) => {
+        if (!data || !data.type) return;
+
         if (data.type === 'error') {
           alert(data.message);
           cleanupPeerSession();
-          location.reload();
+          handleLogout();
         } else if (data.type === 'move') {
-          executeRemoteMove(data.fR, data.fC, data.tR, data.tC);
+          executeRemoteMove(data.fR, data.fC, data.tR, data.tC, data.promotionChoice || 'q');
+        } else if (data.type === 'promotion') {
+          applyRemotePromotion(data.row, data.col, data.choice || 'q');
+        } else if (data.type === 'sync_state') {
+          if (data.stats) stats = data.stats;
+          if (typeof data.isChatLocked === 'boolean') applyChatLockState(data.isChatLocked, false);
+          applyBoardSnapshot(data.board, data.turn, data.enPassantTarget);
+          const sign = getCameraSign();
+          camera.position.set(0, 8, 10 * sign);
+          controls.update();
         } else if (data.type === 'chat') {
           createChatSprite(data.sender, data.text, data.colorHex);
         } else if (data.type === 'chat_lock') {
-          isChatLocked = data.locked;
-          const chatInp = document.getElementById('chatInput');
-          chatInp.disabled = isChatLocked;
-          chatInp.placeholder = isChatLocked ? "🔒 Chat bloqueado" : "Máx 28 caracteres...";
-          createChatSprite("SISTEMA", isChatLocked ? "Chat bloqueado por el oponente." : "Chat desbloqueado.", "#ffaa00");
+          applyChatLockState(Boolean(data.locked), true);
         } else if (data.type === 'sync_profile') {
           if (data.role === 'cyan') {
-            player1Name = data.name;
+            player1Name = data.name || player1Name;
             applySpecificMaterialColor(matCyan, data.hexVal);
           } else {
-            player2Name = data.name;
+            player2Name = data.name || player2Name;
             applySpecificMaterialColor(matMagenta, data.hexVal);
           }
           updateAvailablePiecesUI();
@@ -994,10 +998,32 @@ function configurarEscuchaDeRed() {
       });
 
       peerConn.on('close', () => {
+        if (isIntentionalPeerReset) return;
         peerConn = null;
         cleanupPeerSession();
-        triggerGameOver("CONEXIÓN PERDIDA", "El oponente se ha desconectado de la sala.", "#ff5555");
+        triggerGameOver("CONEXIÓN PERDIDA\nEl oponente se ha desconectado de la sala web.");
       });
+
+      peerConn.on('error', (err) => {
+        if (isIntentionalPeerReset) return;
+        console.error('Error en conexión Peer:', err);
+      });
+    }
+
+    function applyChatLockState(locked, showNotice = false) {
+      isChatLocked = locked;
+      const chatInp = document.getElementById('chatInput');
+      const lockBtn = document.getElementById('chatLockBtn');
+      chatInp.disabled = isChatLocked;
+      chatInp.placeholder = isChatLocked ? "🔒 Chat bloqueado" : "Máx 28 caracteres...";
+      if (lockBtn) {
+        lockBtn.innerText = isChatLocked ? "🔓 Desbloquear Chat" : "🔒 Bloquear Chat";
+        lockBtn.style.background = isChatLocked ? "rgba(0,255,170,0.3)" : "rgba(255,50,50,0.3)";
+        lockBtn.style.color = isChatLocked ? "#00ffaa" : "#ff8888";
+      }
+      if (showNotice) {
+        createChatSprite("SISTEMA", isChatLocked ? "Chat bloqueado." : "Chat desbloqueado.", "#ffaa00");
+      }
     }
 
     async function initBluetoothConnection() {
@@ -1016,25 +1042,16 @@ function configurarEscuchaDeRed() {
     }
 
     function toggleChatLock() {
-      isChatLocked = !isChatLocked;
-      const chatInp = document.getElementById('chatInput');
-      const lockBtn = document.getElementById('chatLockBtn');
-      chatInp.disabled = isChatLocked;
-      chatInp.placeholder = isChatLocked ? "🔒 Chat bloqueado" : "Máx 28 caracteres...";
-      lockBtn.innerText = isChatLocked ? "🔓 Desbloquear Chat" : "🔒 Bloquear Chat";
-      lockBtn.style.background = isChatLocked ? "rgba(0,255,170,0.3)" : "rgba(255,50,50,0.3)";
-      lockBtn.style.color = isChatLocked ? "#00ffaa" : "#ff8888";
-
-      createChatSprite("SISTEMA", isChatLocked ? "Has bloqueado el chat." : "Has desbloqueado el chat.", "#ffaa00");
-      if (currentGameMode === 'web' && peerConn && peerConn.open) {
-        peerConn.send({ type: 'chat_lock', locked: isChatLocked });
-      }
+      const nextState = !isChatLocked;
+      applyChatLockState(nextState, true);
+      sendPeerPayload({ type: 'chat_lock', locked: isChatLocked });
     }
 
     function handleLogout() {
       currentUser = null;
       clearInterval(turnTimerInterval);
       cleanupPeerSession();
+      setWebStatus('');
       document.getElementById('game-ui').style.display = 'none';
       const mC = document.getElementById('matrixCanvas');
       if (mC) mC.style.display = 'block';
@@ -1228,12 +1245,12 @@ function configurarEscuchaDeRed() {
       ctx.font = '15px monospace'; 
       ctx.fillStyle = '#ffffff';
       
-      let words = message.split(' ');
-      let lines = [];
+      const words = message.split(' ');
+      const lines = [];
       let currentLine = '';
       
       words.forEach(w => {
-        let testLine = currentLine + w + ' ';
+        const testLine = currentLine + w + ' ';
         if (ctx.measureText(testLine).width > 440) {
           lines.push(currentLine.trim());
           currentLine = w + ' ';
@@ -1241,9 +1258,9 @@ function configurarEscuchaDeRed() {
           currentLine = testLine;
         }
       });
-      lines.push(currentLine.trim());
+      if (currentLine.trim()) lines.push(currentLine.trim());
 
-      let startY = 70;
+      const startY = 70;
       lines.forEach((line, index) => {
         ctx.fillText(line, 256, startY + (index * 22));
       });
@@ -1276,10 +1293,11 @@ function configurarEscuchaDeRed() {
       const input = document.getElementById('chatInput');
       const text = input.value.trim();
       if (!text) return;
-      const playerName = currentTurn === 'cyan' ? player1Name : player2Name;
-      const colorHex = currentTurn === 'cyan' ? '#' + matCyan.color.getHexString() : '#' + matMagenta.color.getHexString();
+      const senderColor = (currentGameMode === 'web') ? myAssignedColor : currentTurn;
+      const playerName = senderColor === 'cyan' ? player1Name : player2Name;
+      const colorHex = senderColor === 'cyan' ? '#' + matCyan.color.getHexString() : '#' + matMagenta.color.getHexString();
       createChatSprite(playerName, text, colorHex);
-      if (currentGameMode === 'web' && peerConn) peerConn.send({ type: 'chat', sender: playerName, text, colorHex });
+      sendPeerPayload({ type: 'chat', sender: playerName, text, colorHex });
       input.value = '';
       chatMessagesLeft--;
       document.getElementById('chatCount').innerText = chatMessagesLeft;
@@ -1308,7 +1326,7 @@ function configurarEscuchaDeRed() {
         }
       }
 
-      if (isGameOver) return;
+      if (isGameOver || pendingPromotion) return;
 
       const allObjects = [];
       for (let r = 0; r < 8; r++) {
@@ -1543,7 +1561,7 @@ function configurarEscuchaDeRed() {
 
     function isValidMove(fR, fC, tR, tC) {
       const piece = boardState[fR][fC];
-      if (!piece || fR === tR && fC === tC) return false;
+      if (!piece || (fR === tR && fC === tC)) return false;
       const target = boardState[tR][tC];
       if (target && target.userData.color === piece.userData.color) return false;
 
@@ -1646,14 +1664,21 @@ function configurarEscuchaDeRed() {
     function updateAvailablePiecesUI() {
       fromSel.innerHTML = '';
       const currentNameTurn = currentTurn === 'cyan' ? player1Name : player2Name;
-      turnDisplay.innerText = `TURNO: ${currentNameTurn.toUpperCase()}`;
+      const roleSuffix = (currentGameMode === 'web')
+        ? ` [TÚ: ${(myAssignedColor === 'cyan' ? player1Name : player2Name).toUpperCase()}]`
+        : '';
+      turnDisplay.innerText = `TURNO: ${currentNameTurn.toUpperCase()}${roleSuffix}`;
       turnDisplay.style.color = currentTurn === 'cyan' ? "#00ffff" : "#ff00aa";
       document.getElementById('myAssignedRoleDisplay').innerText = currentNameTurn;
+
+      const canActLocally = !(currentGameMode === 'web' && currentTurn !== myAssignedColor);
+      fromSel.disabled = !canActLocally;
+      toSel.disabled = !canActLocally;
 
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const piece = boardState[r][c];
-          if (piece && piece.userData.color === currentTurn) {
+          if (piece && piece.userData.color === currentTurn && canActLocally) {
             fromSel.add(new Option(`${pieceNames[piece.userData.type]} (${files[c]}${r + 1})`, `${r},${c}`));
           }
         }
@@ -1663,7 +1688,7 @@ function configurarEscuchaDeRed() {
 
     function updateValidDestinations() {
       toSel.innerHTML = '';
-      if (!fromSel.value) return;
+      if (!fromSel.value || fromSel.disabled) return;
       const [fR, fC] = fromSel.value.split(',').map(Number);
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -1674,13 +1699,30 @@ function configurarEscuchaDeRed() {
 
     function movePieceUI() {
       if (isGameOver || pendingPromotion) return;
+      if (currentGameMode === 'web' && currentTurn !== myAssignedColor) {
+        alert("No es tu turno en la partida web.");
+        return;
+      }
       if (!fromSel.value || !toSel.value) { alert("Selecciona origen y destino."); return; }
       const [fR, fC] = fromSel.value.split(',').map(Number);
       const [tR, tC] = toSel.value.split(',').map(Number);
+      if (!isValidMove(fR, fC, tR, tC)) { alert("Movimiento no válido."); return; }
       executeMoveInternal(fR, fC, tR, tC, true);
     }
 
-    function executeRemoteMove(fR, fC, tR, tC) {
+    function executeRemoteMove(fR, fC, tR, tC, remotePromoChoice = 'q') {
+      if (isGameOver) return;
+      if (!isValidMove(fR, fC, tR, tC)) {
+        sendSyncState();
+        return;
+      }
+      const piece = boardState[fR][fC];
+      if (!piece || piece.userData.color !== currentTurn) return;
+
+      const isPromotion = (piece.userData.type === 'p') && ((piece.userData.color === 'cyan' && tR === 0) || (piece.userData.color === 'magenta' && tR === 7));
+      if (isPromotion) {
+        document.getElementById('promotionChoice').value = remotePromoChoice;
+      }
       executeMoveInternal(fR, fC, tR, tC, false);
     }
 
@@ -1688,14 +1730,28 @@ function configurarEscuchaDeRed() {
       if (isGameOver) return;
       const piece = boardState[fR][fC];
       if (!piece) return;
+      if (currentGameMode === 'web' && isLocalInitiated && currentTurn !== myAssignedColor) return;
+      if (!isValidMove(fR, fC, tR, tC)) return;
 
       recordTurnTime();
       stats[currentTurn].moves++;
 
+      const movingType = piece.userData.type;
+      const movingColor = piece.userData.color;
       let targetPiece = boardState[tR][tC];
-      let isEnPassant = (piece.userData.type === 'p' && enPassantTarget && tR === enPassantTarget.row && tC === enPassantTarget.col);
+      const isEnPassant = (movingType === 'p' && enPassantTarget && tR === enPassantTarget.row && tC === enPassantTarget.col);
       if (isEnPassant) {
-        targetPiece = boardState[(piece.userData.color === 'cyan') ? tR + 1 : tR - 1][tC];
+        targetPiece = boardState[(movingColor === 'cyan') ? tR + 1 : tR - 1][tC];
+      }
+
+      const isCastling = (movingType === 'k' && Math.abs(tC - fC) === 2);
+      const rookFromCol = isCastling ? (tC > fC ? 7 : 0) : null;
+      const rookToCol = isCastling ? (tC > fC ? tC - 1 : tC + 1) : null;
+
+      if (movingType === 'p' && Math.abs(tR - fR) === 2) {
+        enPassantTarget = { row: (fR + tR) / 2, col: fC };
+      } else {
+        enPassantTarget = null;
       }
 
       const applyPos = () => {
@@ -1703,6 +1759,9 @@ function configurarEscuchaDeRed() {
           const winnerName = (currentTurn === 'cyan') ? player1Name : player2Name;
           scene.remove(targetPiece);
           boardState[tR][tC] = piece; boardState[fR][fC] = null;
+          if (isLocalInitiated) {
+            sendPeerPayload({ type: 'move', fR, fC, tR, tC });
+          }
           triggerGameOver(`¡REY CAPTURADO!\n¡Felicidades, ganó ${winnerName.toUpperCase()}!\n\nEstadísticas:\nSirius - Movs: ${stats.cyan.moves}, T: ${Math.round(stats.cyan.totalTime)}s\nVega - Movs: ${stats.magenta.moves}, T: ${Math.round(stats.magenta.totalTime)}s`);
           return;
         }
@@ -1711,14 +1770,37 @@ function configurarEscuchaDeRed() {
         piece.userData.row = tR; piece.userData.col = tC; piece.userData.hasMoved = true;
         boardState[tR][tC] = piece; boardState[fR][fC] = null;
 
-        if (isLocalInitiated && currentGameMode === 'web' && peerConn) {
-          peerConn.send({ type: 'move', fR, fC, tR, tC });
+        if (isCastling && rookFromCol !== null && rookToCol !== null) {
+          const rook = boardState[fR][rookFromCol];
+          if (rook) {
+            rook.position.set(rookToCol * tileSize - offset, 0.3, fR * tileSize - offset);
+            rook.userData.row = fR;
+            rook.userData.col = rookToCol;
+            rook.userData.hasMoved = true;
+            boardState[fR][rookToCol] = rook;
+            boardState[fR][rookFromCol] = null;
+          }
         }
 
-        const isPromotion = (piece.userData.type === 'p') && ((piece.userData.color === 'cyan' && tR === 0) || (piece.userData.color === 'magenta' && tR === 7));
+        const isPromotion = (movingType === 'p') && ((movingColor === 'cyan' && tR === 0) || (movingColor === 'magenta' && tR === 7));
+        if (isLocalInitiated) {
+          sendPeerPayload({
+            type: 'move',
+            fR,
+            fC,
+            tR,
+            tC,
+            promotionChoice: isPromotion ? document.getElementById('promotionChoice').value : undefined
+          });
+        }
+
         if (isPromotion) {
           pendingPromotion = { piece, row: tR, col: tC };
-          document.getElementById('promotionGroup').style.display = 'block';
+          if (isLocalInitiated) {
+            document.getElementById('promotionGroup').style.display = 'block';
+          } else {
+            confirmPromotion(document.getElementById('promotionChoice').value || 'q', false);
+          }
           return;
         }
 
@@ -1727,7 +1809,7 @@ function configurarEscuchaDeRed() {
 
       if (targetPiece) {
         triggerBlackHoleEffect(targetPiece.position.clone(), currentTurn === 'cyan' ? matCyan.color.getHex() : matMagenta.color.getHex(), () => {
-          if (isEnPassant) boardState[(piece.userData.color === 'cyan') ? tR + 1 : tR - 1][tC] = null;
+          if (isEnPassant) boardState[(movingColor === 'cyan') ? tR + 1 : tR - 1][tC] = null;
           if (targetPiece.userData.type !== 'k') scene.remove(targetPiece);
           applyPos();
         });
@@ -1736,9 +1818,16 @@ function configurarEscuchaDeRed() {
       }
     }
 
-    function confirmPromotion() {
+    function applyRemotePromotion(row, col, choice) {
+      const piece = boardState[row] && boardState[row][col];
+      if (!piece) return;
+      pendingPromotion = { piece, row, col };
+      confirmPromotion(choice || 'q', false);
+    }
+
+    function confirmPromotion(forcedChoice = null, broadcast = true) {
       if (!pendingPromotion) return;
-      const choice = document.getElementById('promotionChoice').value;
+      const choice = forcedChoice || document.getElementById('promotionChoice').value;
       const { piece, row, col } = pendingPromotion;
       const color = piece.userData.color;
       const pos = piece.position.clone();
@@ -1758,6 +1847,9 @@ function configurarEscuchaDeRed() {
         boardState[row][col] = newMesh;
         pendingPromotion = null;
         document.getElementById('promotionGroup').style.display = 'none';
+        if (broadcast) {
+          sendPeerPayload({ type: 'promotion', row, col, choice });
+        }
         finishTurnAfterMove();
       });
     }
@@ -1803,7 +1895,7 @@ function configurarEscuchaDeRed() {
                   if (target) {
                     score += (pieceValues[target.userData.type] || 1) * 15;
                   }
-                  score += tr * 0.5; // IA avanza hacia abajo (hacia la fila 7)
+                  score += tr * 0.5;
                   score += Math.random() * 2;
 
                   validMoves.push({ fR: r, fC: c, tR: tr, tC: tc, score });
