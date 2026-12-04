@@ -2,146 +2,301 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Simulador de Ajedrez Holográfico 3D - Multiversolabs (indice13)</title>
+  <title>Simulador de Ajedrez Holográfico 3D - Multiversolabs</title>
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-
   <style>
-    body { margin: 0; overflow: hidden; background-color: #000000; font-family: monospace; transition: background 0.5s; }
+    :root {
+      --glass-bg: rgba(14, 19, 26, 0.72);
+      --glass-surface: rgba(255, 255, 255, 0.04);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-highlight: rgba(255, 255, 255, 0.28);
+      --accent: #00f0ff;
+      --accent-soft: rgba(0, 240, 255, 0.16);
+      --text-main: #e6f4f8;
+      --text-muted: #8fa6b2;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #05070a;
+      font-family: 'Segoe UI', system-ui, -apple-system, monospace;
+      color: var(--text-main);
+      transition: background 0.4s ease;
+    }
     canvas { display: block; }
-    
-    #matrixCanvas {
-      position: fixed;
-      top: 0; left: 0; width: 100vw; height: 100vh;
+
+    /* SUPERFICIES MATE TRANSLÚCIDAS CON REFLEJO Y DINÁMICA TÁCTIL */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(24, 32, 44, 0.78) 0%, rgba(10, 14, 20, 0.82) 100%);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 12px 36px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass-panel::before {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: linear-gradient(
+        115deg,
+        transparent 38%,
+        rgba(255, 255, 255, 0.05) 48%,
+        rgba(255, 255, 255, 0.11) 50%,
+        transparent 56%
+      );
       pointer-events: none;
-      z-index: 90;
-      opacity: 0.65;
+      transform: translateX(-15%);
+      transition: transform 0.8s ease;
+    }
+    .glass-panel:hover::before {
+      transform: translateX(15%);
     }
 
     #auth-screen {
       position: fixed;
-      top: 0; left: 0; width: 100vw; height: 100vh;
-      background: rgba(0, 10, 20, 0.75);
-      backdrop-filter: blur(5px);
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(6, 12, 20, 0.35) 0%, rgba(3, 5, 9, 0.78) 100%);
+      backdrop-filter: blur(4px);
       z-index: 100;
       display: flex;
       justify-content: center;
       align-items: center;
-      color: #00ffff;
       flex-direction: column;
+      padding: 16px;
     }
+
+    .welcome-hero {
+      text-align: center;
+      margin-bottom: 14px;
+      pointer-events: none;
+      animation: floatHero 4s ease-in-out infinite;
+    }
+    .welcome-hero .holo-badge {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 6px;
+    }
+    .welcome-hero h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 3px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ffffff, #00f0ff, #ff4dc4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 24px rgba(0, 240, 255, 0.25);
+    }
+    .welcome-hero p {
+      margin: 4px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+    }
+
+    @keyframes floatHero {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .lang-bar {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 120;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .lang-btn {
+      width: auto !important;
+      margin: 0 !important;
+      padding: 5px 9px !important;
+      font-size: 11px !important;
+      border-radius: 7px !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+      color: var(--text-muted) !important;
+    }
+    .lang-btn.active {
+      background: var(--accent-soft) !important;
+      border-color: rgba(0, 240, 255, 0.45) !important;
+      color: var(--accent) !important;
+    }
+
     .auth-box {
-      width: 380px;
-      background: rgba(0, 20, 35, 0.92);
-      border: 1px solid #00ffff;
-      box-shadow: 0 0 25px rgba(0, 255, 255, 0.4);
-      border-radius: 8px;
+      width: 100%;
+      max-width: 390px;
+      border-radius: 14px;
       padding: 20px;
       box-sizing: border-box;
       z-index: 95;
-      max-height: 90vh;
+      max-height: 78vh;
       overflow-y: auto;
     }
     .auth-box h2 {
       text-align: center;
       margin-top: 0;
-      font-size: 15px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 2px;
-      border-bottom: 1px solid rgba(0, 255, 255, 0.4);
-      padding-bottom: 6px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--glass-border);
+      padding-bottom: 8px;
     }
-    .auth-box label { display: block; font-size: 11px; margin-bottom: 3px; margin-top: 8px; }
-    .auth-box input, .auth-box select {
+    .auth-box label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+
+    input, select, button {
       width: 100%;
-      background: #001a26;
-      border: 1px solid #00ffff;
-      color: #00ffff;
-      padding: 6px;
-      font-family: monospace;
-      border-radius: 4px;
+      background: rgba(8, 12, 18, 0.65);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: 8px;
       box-sizing: border-box;
       margin-bottom: 6px;
+      outline: none;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .auth-box button {
-      width: 100%;
-      background: rgba(0, 255, 255, 0.3);
-      border: 1px solid #00ffff;
-      color: #00ffff;
-      padding: 8px;
-      font-family: monospace;
-      font-weight: bold;
-      border-radius: 4px;
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.15);
+    }
+    input[type="color"] {
+      padding: 2px 4px;
+      height: 32px;
       cursor: pointer;
-      margin-top: 8px;
-      transition: 0.3s;
     }
-    .auth-box button:hover { background: rgba(0, 255, 255, 0.6); }
-    .auth-switch { text-align: center; font-size: 10px; margin-top: 10px; cursor: pointer; text-decoration: underline; z-index: 95; }
+
+    button {
+      cursor: pointer;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    button:hover {
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.22) 0%, rgba(0, 240, 255, 0.08) 100%);
+      border-color: rgba(0, 240, 255, 0.55);
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(0, 240, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    button:active {
+      transform: translateY(1px) scale(0.985);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.28) 0%, rgba(0, 180, 210, 0.14) 100%);
+      border-color: rgba(0, 240, 255, 0.5);
+      color: #ffffff;
+    }
+    .btn-warn {
+      border-color: rgba(255, 180, 50, 0.45);
+      color: #ffd07a;
+    }
+    .btn-danger {
+      border-color: rgba(255, 85, 85, 0.45);
+      color: #ff9494;
+    }
+
+    .auth-switch {
+      text-align: center;
+      font-size: 11px;
+      margin-top: 10px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+    .auth-switch:hover { color: var(--accent); }
 
     .brand-footer {
-      position: absolute;
+      position: fixed;
       bottom: 10px;
       text-align: center;
-      font-size: 9px;
-      color: rgba(0, 255, 255, 0.6);
+      font-size: 10px;
+      color: var(--text-muted);
       letter-spacing: 1px;
       z-index: 95;
     }
-    .brand-footer a { color: #00ffff; text-decoration: none; }
+    .brand-footer a { color: var(--accent); text-decoration: none; }
 
     #game-ui { display: none; }
 
     #toggle-panel-btn {
       position: absolute;
-      top: 10px;
-      right: 10px;
+      top: 12px;
+      right: 12px;
       z-index: 30;
       width: auto !important;
       display: inline-block !important;
-      background: rgba(0, 15, 25, 0.9);
-      border: 1px solid #00ffff;
-      color: #00ffff;
-      padding: 6px 12px;
-      font-size: 11px;
-      font-family: monospace;
-      border-radius: 4px;
-      cursor: pointer;
-      box-shadow: 0 0 8px rgba(0, 255, 255, 0.4);
-      font-weight: bold;
+      padding: 7px 14px;
+      font-size: 12px;
+      border-radius: 10px;
     }
 
     #info-status {
       position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 110px;
-      color: #00ffff;
-      font-size: 10px;
-      line-height: 1.35;
-      text-shadow: 0 0 4px #00ffff;
+      top: 12px;
+      left: 12px;
+      color: var(--text-main);
+      font-size: 11px;
+      line-height: 1.45;
+      padding: 8px 14px;
+      border-radius: 10px;
       pointer-events: none;
       z-index: 10;
     }
 
     #math-panel {
       position: absolute;
-      top: 45px;
-      right: 10px;
-      width: 260px;
-      background: rgba(0, 15, 25, 0.95);
-      border: 1px solid #00ffff;
-      box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
-      border-radius: 6px;
-      padding: 10px;
-      color: #00ffff;
-      backdrop-filter: blur(5px);
+      top: 54px;
+      right: 12px;
+      width: 272px;
+      border-radius: 14px;
+      padding: 12px;
       z-index: 20;
-      transition: all 0.3s ease;
-      max-height: 85vh;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-height: 84vh;
       overflow-y: auto;
     }
-
     #math-panel.hidden { display: none !important; }
+
+    #math-panel h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin: 10px 0 6px;
+    }
 
     .collapsible-header {
       cursor: pointer;
@@ -149,304 +304,750 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: rgba(0, 255, 255, 0.1);
-      padding: 6px 8px;
-      border-radius: 4px;
+      background: var(--glass-surface);
+      padding: 8px 10px;
+      border-radius: 8px;
       margin-bottom: 6px;
-      font-size: 10px;
+      font-size: 11px;
+      font-weight: 600;
       text-transform: uppercase;
-      border: 1px solid rgba(0, 255, 255, 0.4);
+      letter-spacing: 0.5px;
+      border: 1px solid var(--glass-border);
+      transition: all 0.2s ease;
     }
+    .collapsible-header:hover {
+      border-color: rgba(0, 240, 255, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .collapsible-header:active { transform: scale(0.99); }
     .collapsible-content { display: none; margin-bottom: 8px; }
     .collapsible-content.open { display: block; }
 
     .control-group {
       margin-bottom: 8px;
-      background: rgba(0, 255, 255, 0.04);
-      padding: 6px;
-      border-radius: 4px;
-      border-left: 2px solid #00ffff;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
     }
-    label { display: block; font-size: 10px; margin-bottom: 4px; }
-    select, input[type="text"], input[type="password"], input[type="email"], input[type="color"], button {
-      width: 100%;
-      background: #001a26;
-      border: 1px solid #00ffff;
-      color: #00ffff;
-      padding: 5px;
-      font-family: monospace;
-      border-radius: 3px;
-      margin-bottom: 6px;
-      box-sizing: border-box;
-      transition: all 0.3s;
+    label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+
+    .turn-indicator {
+      font-weight: 700;
+      font-size: 12px;
+      padding: 7px;
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--glass-border);
+      letter-spacing: 0.8px;
     }
-    input::placeholder { color: rgba(0, 255, 255, 0.5); }
-    button { cursor: pointer; background: rgba(0, 255, 255, 0.2); font-weight: bold; }
-    button:hover { background: rgba(0, 255, 255, 0.4); }
 
-    body.light-mode { background-color: #ffffff; }
-    body.light-mode #toggle-panel-btn { background: rgba(240, 240, 240, 0.9); border-color: #007799; color: #004455; }
-    body.light-mode #math-panel { background: rgba(255, 255, 255, 0.95); border-color: #007799; color: #004455; }
-    body.light-mode .control-group { background: rgba(0, 119, 153, 0.05); border-left-color: #007799; }
-    body.light-mode select, body.light-mode input { background: #f5f5f5; border-color: #007799; color: #004455; }
-    body.light-mode button { background: #e2f1f5 !important; color: #003344 !important; border-color: #007799 !important; }
-    body.light-mode button:hover { background: #c5e4ee !important; color: #001122 !important; }
-    body.light-mode #info-status { color: #004455; text-shadow: 0 0 3px #ffffff; }
-
-    .turn-indicator { font-weight: bold; padding: 4px; border-radius: 3px; text-align: center; margin-bottom: 8px; }
+    /* MODO CLARO MATE TRANSLÚCIDO */
+    body.light-mode { background-color: #e8eef3; color: #16222c; }
+    body.light-mode .glass-panel {
+      background: linear-gradient(145deg, rgba(250, 252, 255, 0.78) 0%, rgba(232, 239, 245, 0.84) 100%);
+      border-color: rgba(15, 45, 65, 0.16);
+      box-shadow: 0 10px 30px rgba(20, 40, 60, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      color: #16222c;
+    }
+    body.light-mode .control-group { background: rgba(255, 255, 255, 0.45); border-color: rgba(15, 45, 65, 0.1); }
+    body.light-mode select, body.light-mode input {
+      background: rgba(255, 255, 255, 0.75);
+      border-color: rgba(15, 45, 65, 0.2);
+      color: #102532;
+    }
+    body.light-mode button {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(235, 243, 248, 0.75) 100%);
+      border-color: rgba(0, 120, 150, 0.28);
+      color: #0d3646;
+    }
+    body.light-mode button:hover {
+      background: rgba(0, 175, 210, 0.18);
+      border-color: #0088aa;
+    }
+    body.light-mode #info-status { color: #102532; }
+    body.light-mode label, body.light-mode #math-panel h3 { color: #47606e; }
   </style>
-  
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
 
-  <!-- EFECTO LLUVIA DIGITAL MATRIX -->
-  <canvas id="matrixCanvas"></canvas>
+  <!-- SELECTOR DE IDIOMA GLOBAL -->
+  <div class="lang-bar glass-panel" id="langBar">
+    <button class="lang-btn active" data-lang="es" onclick="setLanguage('es')">ES</button>
+    <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button>
+    <button class="lang-btn" data-lang="it" onclick="setLanguage('it')">IT</button>
+    <button class="lang-btn" data-lang="fr" onclick="setLanguage('fr')">FR</button>
+  </div>
 
-  <!-- PANTALLA DE INICIO Y CONFIGURACIÓN -->
+  <!-- PANTALLA DE BIENVENIDA Y CONFIGURACIÓN -->
   <div id="auth-screen">
-    <div class="auth-box" id="loginBox">
-      <h2>Acceso Estelar</h2>
-      <label>Correo Electrónico:</label>
+    <div class="welcome-hero">
+      <div class="holo-badge" data-i18n="holoBadge">PROYECCIÓN TÁCTICA 3D EN VIVO</div>
+      <h1 data-i18n="welcomeTitle">BIENVENIDO AL AJEDREZ HOLOGRÁFICO</h1>
+      <p data-i18n="welcomeSub">Motor espacial interactivo · Multiversolabs</p>
+    </div>
+
+    <div class="auth-box glass-panel" id="loginBox">
+      <h2 data-i18n="loginTitle">Acceso Estelar</h2>
+      <label data-i18n="emailLabel">Correo Electrónico:</label>
       <input type="email" id="loginEmail" placeholder="usuario@cosmos.com">
-      <label>Contraseña:</label>
+      <label data-i18n="passLabel">Contraseña:</label>
       <input type="password" id="loginPass" placeholder="••••••••">
-      <button onclick="handleLogin()">Ingresar</button>
-      <div class="auth-switch" onclick="switchAuthView('register')">¿No tienes cuenta? Regístrate aquí</div>
-      <div class="auth-switch" onclick="switchAuthView('forgot')" style="margin-top:6px; color:#ffaa00;">¿Olvidaste tu contraseña?</div>
+      <button class="btn-primary" onclick="handleLogin()" data-i18n="enterBtn">Ingresar</button>
+      <div class="auth-switch" onclick="switchAuthView('register')" data-i18n="noAccount">¿No tienes cuenta? Regístrate aquí</div>
+      <div class="auth-switch" onclick="switchAuthView('forgot')" style="margin-top:6px; color:#ffd07a;" data-i18n="forgotPass">¿Olvidaste tu contraseña?</div>
     </div>
 
-    <div class="auth-box" id="registerBox" style="display:none;">
-      <h2>Registro de Piloto</h2>
-      <label>Correo Electrónico:</label>
+    <div class="auth-box glass-panel" id="registerBox" style="display:none;">
+      <h2 data-i18n="registerTitle">Registro de Piloto</h2>
+      <label data-i18n="emailLabel">Correo Electrónico:</label>
       <input type="email" id="regEmail" placeholder="usuario@cosmos.com">
-      <label>Contraseña:</label>
+      <label data-i18n="passLabel">Contraseña:</label>
       <input type="password" id="regPass" placeholder="••••••••">
-      <button onclick="handleRegister()">Crear Cuenta</button>
-      <div class="auth-switch" onclick="switchAuthView('login')">Ya tengo una cuenta</div>
+      <button class="btn-primary" onclick="handleRegister()" data-i18n="createAccountBtn">Crear Cuenta</button>
+      <div class="auth-switch" onclick="switchAuthView('login')" data-i18n="haveAccount">Ya tengo una cuenta</div>
     </div>
 
-    <div class="auth-box" id="forgotBox" style="display:none;">
-      <h2>Recuperar Clave</h2>
-      <label>Correo Electrónico Registrado:</label>
+    <div class="auth-box glass-panel" id="forgotBox" style="display:none;">
+      <h2 data-i18n="recoverTitle">Recuperar Clave</h2>
+      <label data-i18n="registeredEmailLabel">Correo Electrónico Registrado:</label>
       <input type="email" id="forgotEmail" placeholder="usuario@cosmos.com">
-      <button onclick="sendRecoveryCode()" style="background:rgba(0,255,255,0.2);">Enviar Código al Correo</button>
+      <button onclick="sendRecoveryCode()" data-i18n="sendCodeBtn">Enviar Código al Correo</button>
 
       <div id="forgotCodeStep" style="display:none; margin-top:8px;">
-        <label style="color:#ffaa00;">Código de Verificación:</label>
-        <input type="text" id="forgotCodeInput" placeholder="Ej: 482910">
-        <label>Nueva Contraseña:</label>
+        <label style="color:#ffd07a;" data-i18n="verifyCodeLabel">Código de Verificación:</label>
+        <input type="text" id="forgotCodeInput" placeholder="482910">
+        <label data-i18n="newPassLabel">Nueva Contraseña:</label>
         <input type="password" id="forgotNewPass" placeholder="••••••••">
-        <button onclick="verifyAndResetPassword()" style="background:rgba(0,255,170,0.3); border-color:#00ffaa;">Confirmar y Cambiar Clave</button>
+        <button class="btn-primary" onclick="verifyAndResetPassword()" data-i18n="confirmResetBtn">Confirmar y Cambiar Clave</button>
       </div>
 
-      <div class="auth-switch" onclick="switchAuthView('login')">Volver al Ingreso</div>
+      <div class="auth-switch" onclick="switchAuthView('login')" data-i18n="backLogin">Volver al Ingreso</div>
     </div>
 
-    <div class="auth-box" id="modeSelectBox" style="display:none;">
-      <h2>Configuración de Partida</h2>
-      
-      <label>Tu Mote / Nombre Estelar (Jugador 1):</label>
+    <div class="auth-box glass-panel" id="modeSelectBox" style="display:none;">
+      <h2 data-i18n="matchSetupTitle">Configuración de Partida</h2>
+
+      <label data-i18n="p1NameLabel">Tu Mote / Nombre Estelar (Jugador 1):</label>
       <input type="text" id="playerNameInput" value="Piloto Sirius 🚀">
 
-      <!-- CAMPO EXCLUSIVO PARA MODO LOCAL (JUGADOR 2) -->
       <div id="localOpponentGroup">
-        <label>Nombre del Oponente (Jugador 2 - Local):</label>
+        <label data-i18n="p2NameLabel">Nombre del Oponente (Jugador 2 - Local):</label>
         <input type="text" id="opponentNameInput" value="Piloto Vega 🛸">
       </div>
 
-      <div style="font-size:9px; color:#ffaa00; margin-bottom:6px;">
-        ID Único de Flota: <span id="userGeneratedID" style="font-weight:bold; color:#00ffff;">GEN-0000</span>
+      <div style="font-size:10px; color:#ffd07a; margin-bottom:6px;">
+        <span data-i18n="fleetIdLabel">ID Único de Flota:</span> <span id="userGeneratedID" style="font-weight:bold; color:#00f0ff;">GEN-0000</span>
       </div>
 
-      <label>Modo de Juego:</label>
+      <label data-i18n="gameModeLabel">Modo de Juego:</label>
       <select id="gameModeInput" onchange="onModeOptionChange()">
-        <option value="local">2 Jugadores (Mismo Dispositivo)</option>
-        <option value="ai">Vs Computadora (IA Holográfica)</option>
-        <option value="bluetooth">Conexión Bluetooth (Android)</option>
-        <option value="web">Multijugador Vía Web (Online)</option>
+        <option value="local" data-i18n="modeLocal">2 Jugadores (Mismo Dispositivo)</option>
+        <option value="ai" data-i18n="modeAI">Vs Computadora (IA Holográfica)</option>
+        <option value="web" data-i18n="modeWeb">Multijugador Vía Web (Online)</option>
       </select>
 
-      <!-- SELECTORES DE COLOR DINÁMICOS -->
       <div id="singleColorPickerGroup" style="display:none;">
-        <label>Color de tus Fichas (Bando 1):</label>
+        <label data-i18n="yourColorLabel">Color de tus Fichas (Bando 1):</label>
         <input type="color" id="playerColorPicker" value="#00ffff">
       </div>
 
       <div id="dualColorPickerGroup" style="display:block;">
-        <label>Color Fichas Jugador 1 (Sirius):</label>
+        <label data-i18n="p1ColorLabel">Color Fichas Jugador 1 (Sirius):</label>
         <input type="color" id="player1ColorPicker" value="#00ffff">
-        <label>Color Fichas Jugador 2 (Vega):</label>
+        <label data-i18n="p2ColorLabel">Color Fichas Jugador 2 (Vega):</label>
         <input type="color" id="player2ColorPicker" value="#ff00aa">
       </div>
 
-      <label>Selección de Modelo de Fichas:</label>
+      <label data-i18n="pieceModelLabel">Selección de Modelo de Fichas:</label>
       <select id="authPieceModelInput">
-        <option value="1" selected>Modelo 1: Poliedros Estelares</option>
-        <option value="2">Modelo 2: Formas Geométricas / Toroides</option>
-        <option value="3">Modelo 3: Clásicos Esculpidos Detallados (Estándar)</option>
+        <option value="1" selected data-i18n="model1">Modelo 1: Poliedros Estelares</option>
+        <option value="2" data-i18n="model2">Modelo 2: Formas Geométricas / Toroides</option>
       </select>
 
-      <label>Cronómetro por Jugada (Modo Torneo):</label>
+      <label data-i18n="timerModeLabel">Cronómetro por Jugada (Modo Torneo):</label>
       <select id="timerModeInput">
-        <option value="off">Sin Cronómetro (Libre)</option>
-        <option value="30">30 Segundos por Jugada</option>
-        <option value="60">60 Segundos por Jugada</option>
+        <option value="off" data-i18n="timerOff">Sin Cronómetro (Libre)</option>
+        <option value="30" data-i18n="timer30">30 Segundos por Jugada</option>
+        <option value="60" data-i18n="timer60">60 Segundos por Jugada</option>
       </select>
 
       <div id="webConfigGroup" style="display:none; margin-top:8px;">
-        <label>Código de Sala Vía Web:</label>
-        <input type="text" id="webRoomInput" placeholder="Ej: SALA123">
-        <button onclick="initWebConnection('host')" style="background:rgba(0,255,255,0.2);">Crear Sala Web (Host)</button>
-        <button onclick="initWebConnection('join')" style="background:rgba(255,0,170,0.2); border-color:#ff00aa; color:#ff00aa;">Unirse a Sala Web (Guest)</button>
+        <label data-i18n="webRoomLabel">Código de Sala Vía Web:</label>
+        <input type="text" id="webRoomInput" placeholder="SALA123">
+        <button class="btn-primary" onclick="initWebConnection('host')" data-i18n="createRoomBtn">Crear Sala Web (Host)</button>
+        <button onclick="initWebConnection('join')" style="border-color:rgba(255,77,196,0.5); color:#ff80d5;" data-i18n="joinRoomBtn">Unirse a Sala Web (Guest)</button>
         <div id="webStatusLabel" style="font-size:10px; color:#00ffaa; margin-top:4px; text-align:center;"></div>
       </div>
 
-      <div id="btConfigGroup" style="display:none; margin-top:8px;">
-        <button onclick="initBluetoothConnection()" style="background:rgba(0,150,255,0.3); border-color:#0099ff;">Escanear Bluetooth Android</button>
-      </div>
-
-      <button onclick="startSelectedGameMode()" id="startModeBtn" style="margin-top:14px;">Iniciar Nueva Partida Estelar</button>
-      <button onclick="loadSavedGameSession()" style="margin-top:6px; background:rgba(255,170,0,0.2); border-color:#ffaa00; color:#ffaa00;">Cargar Partida Guardada</button>
+      <button class="btn-primary" onclick="startSelectedGameMode()" id="startModeBtn" style="margin-top:12px;" data-i18n="startMatchBtn">Iniciar Nueva Partida Estelar</button>
+      <button class="btn-warn" onclick="loadSavedGameSession()" style="margin-top:4px;" data-i18n="loadMatchBtn">Cargar Partida Guardada</button>
     </div>
 
     <div class="brand-footer">
-      Desarrollado por <a href="https://multiversolabs.space" target="_blank">Multiversolabs.space</a>
+      <span data-i18n="developedBy">Desarrollado por</span> <a href="https://multiversolabs.space" target="_blank">Multiversolabs.space</a>
     </div>
   </div>
 
   <!-- INTERFAZ PRINCIPAL DE JUEGO -->
   <div id="game-ui">
-    <div id="info-status">
-      >>> AJEDREZ HOLOGRÁFICO <<<
-      <br>Modo: <span id="activeModeLabel" style="color:#00ffff;">Local</span> | Turno: <span id="myAssignedRoleDisplay" style="font-weight:bold; color:#00ffff;">Sirius</span>
+    <div id="info-status" class="glass-panel">
+      <strong style="color:var(--accent); letter-spacing:1px;" data-i18n="hudTitle">AJEDREZ HOLOGRÁFICO</strong><br>
+      <span data-i18n="hudMode">Modo:</span> <span id="activeModeLabel" style="color:var(--accent); font-weight:600;">LOCAL</span> |
+      <span data-i18n="hudTurn">Turno:</span> <span id="myAssignedRoleDisplay" style="font-weight:bold; color:var(--accent);">Sirius</span>
     </div>
 
-    <button id="toggle-panel-btn" onclick="togglePanel()">☰ Menú</button>
+    <button id="toggle-panel-btn" class="glass-panel" onclick="togglePanel()" data-i18n="menuBtn">☰ Menú</button>
 
-    <div id="math-panel">
+    <div id="math-panel" class="glass-panel">
       <div id="turnDisplay" class="turn-indicator">TURNO: SIRIUS</div>
-      <div id="timerDisplay" style="text-align:center; font-size:11px; margin-bottom:6px; color:#00ffaa; display:none;">TIEMPO: <span id="timeLeft">30</span>s</div>
-
-      <!-- PROMOCIÓN DE PEÓN -->
-      <div id="promotionGroup" class="control-group" style="display:none; border-left-color: #ffaa00; background: rgba(255,170,0,0.08);">
-        <label style="color: #ffaa00; font-weight:bold;">¡PROMOCIÓN DE PEÓN!</label>
-        <select id="promotionChoice">
-          <option value="q">Reina</option>
-          <option value="r">Torre</option>
-          <option value="b">Alfil</option>
-          <option value="n">Caballo</option>
-        </select>
-        <button onclick="confirmPromotion()" style="background: rgba(255,170,0,0.3); border-color:#ffaa00; color:#ffaa00;">Efectuar Evolución</button>
+      <div id="timerDisplay" style="text-align:center; font-size:11px; margin-bottom:8px; color:#00ffaa; display:none;">
+        <span data-i18n="timeLabel">TIEMPO:</span> <span id="timeLeft">30</span>s
       </div>
 
-      <!-- GUARDADO TÁCTICO & REFRESCAR -->
+      <!-- PROMOCIÓN DE PEÓN -->
+      <div id="promotionGroup" class="control-group" style="display:none; border-color: rgba(255,180,50,0.5);">
+        <label style="color: #ffd07a; font-weight:bold;" data-i18n="promoTitle">¡PROMOCIÓN DE PEÓN!</label>
+        <select id="promotionChoice">
+          <option value="q" data-i18n="piece_q">Reina</option>
+          <option value="r" data-i18n="piece_r">Torre</option>
+          <option value="b" data-i18n="piece_b">Alfil</option>
+          <option value="n" data-i18n="piece_n">Caballo</option>
+        </select>
+        <button class="btn-warn" onclick="confirmPromotion()" data-i18n="promoConfirm">Efectuar Evolución</button>
+      </div>
+
+      <!-- CONTROL DE PARTIDA -->
       <div class="collapsible-header" onclick="toggleAccordion('saveSubpanel')">
-        <span>Control de Partida</span> <span id="saveSubpanelArrow">▼</span>
+        <span data-i18n="secMatchCtrl">Control de Partida</span> <span id="saveSubpanelArrow">▼</span>
       </div>
       <div id="saveSubpanel" class="collapsible-content open">
         <div class="control-group">
-          <button onclick="startSelectedGameMode()" style="background: rgba(0,255,170,0.3); border-color:#00ffaa; color:#00ffaa; margin-bottom:6px;">🔄 Refrescar / Nueva Partida</button>
-          <button onclick="saveGameSession()" style="background: rgba(0,255,255,0.2);">Guardar Partida Actual</button>
+          <button class="btn-primary" onclick="startSelectedGameMode()" data-i18n="btnRestart">🔄 Refrescar / Nueva Partida</button>
+          <button onclick="saveGameSession()" data-i18n="btnSave">Guardar Partida Actual</button>
         </div>
       </div>
 
       <!-- CÁMARA Y PANTALLA -->
       <div class="collapsible-header" onclick="toggleAccordion('camSubpanel')">
-        <span>Cámara y Pantalla (2D / 3D)</span> <span id="camSubpanelArrow">►</span>
+        <span data-i18n="secCamera">Cámara y Pantalla (2D / 3D)</span> <span id="camSubpanelArrow">►</span>
       </div>
       <div id="camSubpanel" class="collapsible-content">
         <div class="control-group">
-          <button onclick="toggleFullscreen()">Pantalla Completa</button>
-          <button onclick="toggle2DStaticMode()" style="background:rgba(0,255,170,0.2); border-color:#00ffaa; color:#00ffaa;">Modo 2D Estático (Ajustado a Pantalla)</button>
-          <button onclick="toggleTopView()">Vista Superior Libre</button>
-          <button onclick="togglePerspectiveView()">Vista Perspectiva 3D</button>
-          <button onclick="toggleSideView('left')">Observador Izquierda</button>
-          <button onclick="toggleSideView('right')">Observador Derecha</button>
-          <button onclick="toggleTheme()">Cambiar Modo (Nocturno / Blanco)</button>
+          <button onclick="toggleFullscreen()" data-i18n="btnFullscreen">Pantalla Completa</button>
+          <button onclick="toggle2DStaticMode()" data-i18n="btn2D">Modo 2D Estático</button>
+          <button onclick="toggleTopView()" data-i18n="btnTopView">Vista Superior Libre</button>
+          <button onclick="togglePerspectiveView()" data-i18n="btnPerspView">Vista Perspectiva 3D</button>
+          <button onclick="toggleSideView('left')" data-i18n="btnLeftView">Observador Izquierda</button>
+          <button onclick="toggleSideView('right')" data-i18n="btnRightView">Observador Derecha</button>
+          <button onclick="toggleTheme()" data-i18n="btnTheme">Cambiar Modo (Nocturno / Claro)</button>
         </div>
       </div>
 
       <!-- GESTIÓN DE CUENTA & ADMIN -->
       <div class="collapsible-header" onclick="toggleAccordion('adminSubpanel')">
-        <span>Gestión de Cuenta & Admin</span> <span id="adminSubpanelArrow">►</span>
+        <span data-i18n="secAccount">Gestión de Cuenta & Admin</span> <span id="adminSubpanelArrow">►</span>
       </div>
       <div id="adminSubpanel" class="collapsible-content">
         <div class="control-group">
-          <div style="font-size:10px; margin-bottom:8px; color:#ff00aa; border-bottom:1px solid rgba(255,0,170,0.3); padding-bottom:4px;">
-            Piloto: <span id="adminProfileName">Invitado</span><br>
-            ID: <span id="adminProfileID" style="color:#00ffff;">N/A</span><br>
-            Rango: <span id="adminRankDisplay">Novato</span>
+          <div style="font-size:10px; margin-bottom:8px; color:#ff80d5; border-bottom:1px solid var(--glass-border); padding-bottom:6px;">
+            <span data-i18n="lblPilot">Piloto:</span> <span id="adminProfileName">Invitado</span><br>
+            ID: <span id="adminProfileID" style="color:var(--accent);">N/A</span><br>
+            <span data-i18n="lblRank">Rango:</span> <span id="adminRankDisplay">Novato</span>
           </div>
-          <label>Cambiar mi Contraseña:</label>
-          <input type="password" id="userNewPass" placeholder="Nueva contraseña">
-          <button onclick="userChangePassword()">Actualizar Contraseña</button>
-          
-          <label style="margin-top:8px;">Panel de Administrador:</label>
+          <label data-i18n="lblChangePass">Cambiar mi Contraseña:</label>
+          <input type="password" id="userNewPass" data-i18n-ph="phNewPass" placeholder="Nueva contraseña">
+          <button onclick="userChangePassword()" data-i18n="btnUpdatePass">Actualizar Contraseña</button>
+
+          <label style="margin-top:8px;" data-i18n="lblAdminPanel">Panel de Administrador:</label>
           <select id="adminUserSelect"></select>
-          <button onclick="adminDeleteSelectedAccount()" style="background: rgba(255,0,0,0.3); border-color: #ff0000; color: #ff6666;">Eliminar Cuenta Seleccionada</button>
-          
-          <hr style="border:0; border-top:1px solid rgba(0,255,255,0.3); margin: 8px 0;">
-          <button onclick="userDeleteOwnAccount()" style="background: rgba(255,50,50,0.2); color: #ff8888;">Eliminar Mi Cuenta</button>
-          <button onclick="handleLogout()" style="background: rgba(0,100,150,0.3); color: #00ffff;">Cerrar Sesión</button>
+          <button class="btn-danger" onclick="adminDeleteSelectedAccount()" data-i18n="btnDeleteSelAcc">Eliminar Cuenta Seleccionada</button>
+
+          <hr style="border:0; border-top:1px solid var(--glass-border); margin: 8px 0;">
+          <button class="btn-danger" onclick="userDeleteOwnAccount()" data-i18n="btnDeleteOwnAcc">Eliminar Mi Cuenta</button>
+          <button onclick="handleLogout()" data-i18n="btnLogout">Cerrar Sesión</button>
         </div>
       </div>
 
-      <h3>Chat Táctico Estelar</h3>
+      <h3 data-i18n="secChat">Chat Táctico Estelar</h3>
       <div class="control-group">
-        <input type="text" id="chatInput" maxlength="28" placeholder="Máx 28 caracteres...">
-        <button onclick="sendChatMessage()">Enviar Mensaje (<span id="chatCount">3</span> rest.)</button>
-        <button onclick="toggleChatLock()" id="chatLockBtn" style="background: rgba(255,50,50,0.3); border-color: #ff5555; color: #ff8888; margin-top:4px;">🔒 Bloquear Chat</button>
+        <input type="text" id="chatInput" maxlength="28" data-i18n-ph="phChat" placeholder="Máx 28 caracteres...">
+        <button onclick="sendChatMessage()"><span data-i18n="btnSendChat">Enviar Mensaje</span> (<span id="chatCount">3</span>)</button>
+        <button class="btn-danger" onclick="toggleChatLock()" id="chatLockBtn" style="margin-top:4px;">🔒 Bloquear Chat</button>
       </div>
 
-      <h3>Mover Pieza (Táctil o Menú)</h3>
+      <h3 data-i18n="secMove">Mover Pieza (Táctil o Menú)</h3>
       <div class="control-group">
-        <label>Mis Piezas Disponibles (Origen):</label>
+        <label data-i18n="lblOrigin">Mis Piezas Disponibles (Origen):</label>
         <select id="fromCell" onchange="updateValidDestinations()"></select>
-        <label>Destino Válido:</label>
+        <label data-i18n="lblDest">Destino Válido:</label>
         <select id="toCell"></select>
-        <button onclick="movePieceUI()">Ejecutar Movimiento</button>
+        <button class="btn-primary" onclick="movePieceUI()" data-i18n="btnExecMove">Ejecutar Movimiento</button>
       </div>
 
-      <div style="text-align:center; font-size:8px; color:rgba(0,255,255,0.5); margin-top:12px; border-top:1px solid rgba(0,255,255,0.2); padding-top:6px;">
+      <div style="text-align:center; font-size:9px; color:var(--text-muted); margin-top:10px; border-top:1px solid var(--glass-border); padding-top:6px;">
         Multiversolabs.space © 2026
       </div>
     </div>
   </div>
 
   <script>
-    // --- MOTOR DE LLUVIA DIGITAL MATRIX ---
-    const mCanvas = document.getElementById('matrixCanvas');
-    const mCtx = mCanvas.getContext('2d');
-    function resizeMatrix() {
-      mCanvas.width = window.innerWidth;
-      mCanvas.height = window.innerHeight;
+    // --- SISTEMA DE INTERNACIONALIZACIÓN (ES / EN / IT / FR) ---
+    let currentLang = 'es';
+    const I18N = {
+      es: {
+        holoBadge: "PROYECCIÓN TÁCTICA 3D EN VIVO",
+        welcomeTitle: "BIENVENIDO AL AJEDREZ HOLOGRÁFICO",
+        welcomeSub: "Motor espacial interactivo · Multiversolabs",
+        loginTitle: "Acceso Estelar",
+        emailLabel: "Correo Electrónico:",
+        passLabel: "Contraseña:",
+        enterBtn: "Ingresar",
+        noAccount: "¿No tienes cuenta? Regístrate aquí",
+        forgotPass: "¿Olvidaste tu contraseña?",
+        registerTitle: "Registro de Piloto",
+        createAccountBtn: "Crear Cuenta",
+        haveAccount: "Ya tengo una cuenta",
+        recoverTitle: "Recuperar Clave",
+        registeredEmailLabel: "Correo Electrónico Registrado:",
+        sendCodeBtn: "Enviar Código al Correo",
+        verifyCodeLabel: "Código de Verificación:",
+        newPassLabel: "Nueva Contraseña:",
+        confirmResetBtn: "Confirmar y Cambiar Clave",
+        backLogin: "Volver al Ingreso",
+        matchSetupTitle: "Configuración de Partida",
+        p1NameLabel: "Tu Mote / Nombre Estelar (Jugador 1):",
+        p2NameLabel: "Nombre del Oponente (Jugador 2 - Local):",
+        fleetIdLabel: "ID Único de Flota:",
+        gameModeLabel: "Modo de Juego:",
+        modeLocal: "2 Jugadores (Mismo Dispositivo)",
+        modeAI: "Vs Computadora (IA Holográfica)",
+        modeWeb: "Multijugador Vía Web (Online)",
+        yourColorLabel: "Color de tus Fichas (Bando 1):",
+        p1ColorLabel: "Color Fichas Jugador 1 (Sirius):",
+        p2ColorLabel: "Color Fichas Jugador 2 (Vega):",
+        pieceModelLabel: "Selección de Modelo de Fichas:",
+        model1: "Modelo 1: Poliedros Estelares",
+        model2: "Modelo 2: Formas Geométricas / Toroides",
+        timerModeLabel: "Cronómetro por Jugada (Modo Torneo):",
+        timerOff: "Sin Cronómetro (Libre)",
+        timer30: "30 Segundos por Jugada",
+        timer60: "60 Segundos por Jugada",
+        webRoomLabel: "Código de Sala Vía Web:",
+        createRoomBtn: "Crear Sala Web (Host)",
+        joinRoomBtn: "Unirse a Sala Web (Guest)",
+        startMatchBtn: "Iniciar Nueva Partida Estelar",
+        loadMatchBtn: "Cargar Partida Guardada",
+        developedBy: "Desarrollado por",
+        hudTitle: "AJEDREZ HOLOGRÁFICO",
+        hudMode: "Modo:",
+        hudTurn: "Turno:",
+        menuBtn: "☰ Menú",
+        turnPrefix: "TURNO:",
+        youTag: "TÚ",
+        timeLabel: "TIEMPO:",
+        promoTitle: "¡PROMOCIÓN DE PEÓN!",
+        promoConfirm: "Efectuar Evolución",
+        secMatchCtrl: "Control de Partida",
+        btnRestart: "🔄 Refrescar / Nueva Partida",
+        btnSave: "Guardar Partida Actual",
+        secCamera: "Cámara y Pantalla (2D / 3D)",
+        btnFullscreen: "Pantalla Completa",
+        btn2D: "Modo 2D Estático",
+        btnTopView: "Vista Superior Libre",
+        btnPerspView: "Vista Perspectiva 3D",
+        btnLeftView: "Observador Izquierda",
+        btnRightView: "Observador Derecha",
+        btnTheme: "Cambiar Modo (Nocturno / Claro)",
+        secAccount: "Gestión de Cuenta & Admin",
+        lblPilot: "Piloto:",
+        lblRank: "Rango:",
+        lblChangePass: "Cambiar mi Contraseña:",
+        phNewPass: "Nueva contraseña",
+        btnUpdatePass: "Actualizar Contraseña",
+        lblAdminPanel: "Panel de Administrador:",
+        btnDeleteSelAcc: "Eliminar Cuenta Seleccionada",
+        btnDeleteOwnAcc: "Eliminar Mi Cuenta",
+        btnLogout: "Cerrar Sesión",
+        secChat: "Chat Táctico Estelar",
+        phChat: "Máx 28 caracteres...",
+        phChatLocked: "🔒 Chat bloqueado",
+        btnSendChat: "Enviar Mensaje",
+        btnLockChat: "🔒 Bloquear Chat",
+        btnUnlockChat: "🔓 Desbloquear Chat",
+        secMove: "Mover Pieza (Táctil o Menú)",
+        lblOrigin: "Mis Piezas Disponibles (Origen):",
+        lblDest: "Destino Válido:",
+        btnExecMove: "Ejecutar Movimiento",
+        piece_p: "Peón", piece_r: "Torre", piece_n: "Caballo", piece_b: "Alfil", piece_q: "Reina", piece_k: "Rey",
+        newMatchCanvas: "[ NUEVA PARTIDA ]",
+        checkTitle: "¡AVISO DE JAQUE!",
+        checkMsg: "¡El Rey está amenazado! Debe escapar o protegerse.",
+        checkmateTitle: "¡JAQUE MATE!",
+        stalemateMsg: "¡EMPATE TÁCTICO (AHOGADO)! Sin movimientos legales.",
+        timeOutTitle: "¡TIEMPO AGOTADO!",
+        kingCapturedTitle: "¡REY CAPTURADO!",
+        winnerPrefix: "¡Felicidades, ganó",
+        gameOverBanner: "🌟 ¡FIN DE PARTIDA ESTELAR! 🌟",
+        alertCompleteFields: "Completa todos los campos.",
+        alertUserExists: "El usuario ya existe.",
+        alertAccountCreated: "¡Cuenta creada con éxito!",
+        alertBadCreds: "Credenciales incorrectas.",
+        alertSaved: "¡Partida estelar guardada correctamente!",
+        alertNoSaved: "No se encontró ninguna partida guardada.",
+        alertLoaded: "¡Partida recuperada con éxito!",
+        alertNotYourTurn: "No es tu turno en la partida web.",
+        alertSelectOriginDest: "Selecciona origen y destino.",
+        alertInvalidMove: "Movimiento no válido."
+      },
+      en: {
+        holoBadge: "LIVE 3D TACTICAL PROJECTION",
+        welcomeTitle: "WELCOME TO HOLOGRAPHIC CHESS",
+        welcomeSub: "Interactive Spatial Engine · Multiversolabs",
+        loginTitle: "Stellar Access",
+        emailLabel: "Email Address:",
+        passLabel: "Password:",
+        enterBtn: "Sign In",
+        noAccount: "Don't have an account? Register here",
+        forgotPass: "Forgot your password?",
+        registerTitle: "Pilot Registration",
+        createAccountBtn: "Create Account",
+        haveAccount: "I already have an account",
+        recoverTitle: "Recover Password",
+        registeredEmailLabel: "Registered Email:",
+        sendCodeBtn: "Send Verification Code",
+        verifyCodeLabel: "Verification Code:",
+        newPassLabel: "New Password:",
+        confirmResetBtn: "Confirm & Reset Password",
+        backLogin: "Back to Sign In",
+        matchSetupTitle: "Match Configuration",
+        p1NameLabel: "Your Callsign / Name (Player 1):",
+        p2NameLabel: "Opponent Name (Player 2 - Local):",
+        fleetIdLabel: "Unique Fleet ID:",
+        gameModeLabel: "Game Mode:",
+        modeLocal: "2 Players (Same Device)",
+        modeAI: "Vs Computer (Holographic AI)",
+        modeWeb: "Web Multiplayer (Online)",
+        yourColorLabel: "Your Piece Color (Faction 1):",
+        p1ColorLabel: "Player 1 Color (Sirius):",
+        p2ColorLabel: "Player 2 Color (Vega):",
+        pieceModelLabel: "Piece Geometry Model:",
+        model1: "Model 1: Stellar Polyhedra",
+        model2: "Model 2: Geometric Forms / Toroids",
+        timerModeLabel: "Move Timer (Tournament Mode):",
+        timerOff: "No Timer (Free Play)",
+        timer30: "30 Seconds per Move",
+        timer60: "60 Seconds per Move",
+        webRoomLabel: "Web Room Code:",
+        createRoomBtn: "Create Web Room (Host)",
+        joinRoomBtn: "Join Web Room (Guest)",
+        startMatchBtn: "Start New Stellar Match",
+        loadMatchBtn: "Load Saved Match",
+        developedBy: "Developed by",
+        hudTitle: "HOLOGRAPHIC CHESS",
+        hudMode: "Mode:",
+        hudTurn: "Turn:",
+        menuBtn: "☰ Menu",
+        turnPrefix: "TURN:",
+        youTag: "YOU",
+        timeLabel: "TIME:",
+        promoTitle: "PAWN PROMOTION!",
+        promoConfirm: "Confirm Evolution",
+        secMatchCtrl: "Match Controls",
+        btnRestart: "🔄 Refresh / New Match",
+        btnSave: "Save Current Match",
+        secCamera: "Camera & Display (2D / 3D)",
+        btnFullscreen: "Fullscreen",
+        btn2D: "Static 2D Mode",
+        btnTopView: "Free Top View",
+        btnPerspView: "3D Perspective View",
+        btnLeftView: "Left Observer",
+        btnRightView: "Right Observer",
+        btnTheme: "Switch Theme (Dark / Light)",
+        secAccount: "Account & Admin",
+        lblPilot: "Pilot:",
+        lblRank: "Rank:",
+        lblChangePass: "Change My Password:",
+        phNewPass: "New password",
+        btnUpdatePass: "Update Password",
+        lblAdminPanel: "Admin Panel:",
+        btnDeleteSelAcc: "Delete Selected Account",
+        btnDeleteOwnAcc: "Delete My Account",
+        btnLogout: "Sign Out",
+        secChat: "Stellar Tactical Chat",
+        phChat: "Max 28 chars...",
+        phChatLocked: "🔒 Chat locked",
+        btnSendChat: "Send Message",
+        btnLockChat: "🔒 Lock Chat",
+        btnUnlockChat: "🔓 Unlock Chat",
+        secMove: "Move Piece (Touch or Menu)",
+        lblOrigin: "Available Pieces (Origin):",
+        lblDest: "Valid Destination:",
+        btnExecMove: "Execute Move",
+        piece_p: "Pawn", piece_r: "Rook", piece_n: "Knight", piece_b: "Bishop", piece_q: "Queen", piece_k: "King",
+        newMatchCanvas: "[ NEW MATCH ]",
+        checkTitle: "CHECK WARNING!",
+        checkMsg: "Your King is under attack! Escape or defend.",
+        checkmateTitle: "CHECKMATE!",
+        stalemateMsg: "TACTICAL DRAW (STALEMATE)! No legal moves left.",
+        timeOutTitle: "TIME EXPIRED!",
+        kingCapturedTitle: "KING CAPTURED!",
+        winnerPrefix: "Congratulations, winner is",
+        gameOverBanner: "🌟 STELLAR MATCH OVER! 🌟",
+        alertCompleteFields: "Please complete all fields.",
+        alertUserExists: "User already exists.",
+        alertAccountCreated: "Account created successfully!",
+        alertBadCreds: "Invalid credentials.",
+        alertSaved: "Stellar match saved successfully!",
+        alertNoSaved: "No saved match found.",
+        alertLoaded: "Match loaded successfully!",
+        alertNotYourTurn: "It is not your turn in the web match.",
+        alertSelectOriginDest: "Select origin and destination.",
+        alertInvalidMove: "Invalid move."
+      },
+      it: {
+        holoBadge: "PROIEZIONE TATTICA 3D DAL VIVO",
+        welcomeTitle: "BENVENUTO NEGLI SCACCHI OLOGRAFICI",
+        welcomeSub: "Motore spaziale interattivo · Multiversolabs",
+        loginTitle: "Accesso Stellare",
+        emailLabel: "Indirizzo Email:",
+        passLabel: "Password:",
+        enterBtn: "Accedi",
+        noAccount: "Non hai un account? Registrati qui",
+        forgotPass: "Hai dimenticato la password?",
+        registerTitle: "Registrazione Pilota",
+        createAccountBtn: "Crea Account",
+        haveAccount: "Ho già un account",
+        recoverTitle: "Recupera Password",
+        registeredEmailLabel: "Email Registrata:",
+        sendCodeBtn: "Invia Codice via Email",
+        verifyCodeLabel: "Codice di Verifica:",
+        newPassLabel: "Nuova Password:",
+        confirmResetBtn: "Conferma e Cambia Password",
+        backLogin: "Torna all'Accesso",
+        matchSetupTitle: "Configurazione Partita",
+        p1NameLabel: "Il tuo Nome Stellare (Giocatore 1):",
+        p2NameLabel: "Nome Avversario (Giocatore 2 - Locale):",
+        fleetIdLabel: "ID Unico Flotta:",
+        gameModeLabel: "Modalità di Gioco:",
+        modeLocal: "2 Giocatori (Stesso Dispositivo)",
+        modeAI: "Vs Computer (IA Olografica)",
+        modeWeb: "Multigiocatore Web (Online)",
+        yourColorLabel: "Colore dei tuoi Pezzi (Fazione 1):",
+        p1ColorLabel: "Colore Pezzi Giocatore 1 (Sirius):",
+        p2ColorLabel: "Colore Pezzi Giocatore 2 (Vega):",
+        pieceModelLabel: "Modello Geometrico Pezzi:",
+        model1: "Modello 1: Poliedri Stellari",
+        model2: "Modello 2: Forme Geometriche / Toroidi",
+        timerModeLabel: "Cronometro per Mossa (Torneo):",
+        timerOff: "Senza Cronometro (Libero)",
+        timer30: "30 Secondi per Mossa",
+        timer60: "60 Secondi per Mossa",
+        webRoomLabel: "Codice Stanza Web:",
+        createRoomBtn: "Crea Stanza Web (Host)",
+        joinRoomBtn: "Unisciti alla Stanza (Guest)",
+        startMatchBtn: "Inizia Nuova Partita Stellare",
+        loadMatchBtn: "Carica Partita Salvata",
+        developedBy: "Sviluppato da",
+        hudTitle: "SCACCHI OLOGRAFICI",
+        hudMode: "Modalità:",
+        hudTurn: "Turno:",
+        menuBtn: "☰ Menu",
+        turnPrefix: "TURNO:",
+        youTag: "TU",
+        timeLabel: "TEMPO:",
+        promoTitle: "PROMOZIONE DEL PEDONE!",
+        promoConfirm: "Conferma Evoluzione",
+        secMatchCtrl: "Controllo Partita",
+        btnRestart: "🔄 Riavvia / Nuova Partita",
+        btnSave: "Salva Partita Attuale",
+        secCamera: "Camera e Schermo (2D / 3D)",
+        btnFullscreen: "Schermo Intero",
+        btn2D: "Modalità 2D Statica",
+        btnTopView: "Vista Dall'Alto Libera",
+        btnPerspView: "Vista Prospettica 3D",
+        btnLeftView: "Osservatore Sinistra",
+        btnRightView: "Osservatore Destra",
+        btnTheme: "Cambia Tema (Notte / Chiaro)",
+        secAccount: "Gestione Account & Admin",
+        lblPilot: "Pilota:",
+        lblRank: "Grado:",
+        lblChangePass: "Cambia la mia Password:",
+        phNewPass: "Nuova password",
+        btnUpdatePass: "Aggiorna Password",
+        lblAdminPanel: "Pannello Amministratore:",
+        btnDeleteSelAcc: "Elimina Account Selezionato",
+        btnDeleteOwnAcc: "Elimina il Mio Account",
+        btnLogout: "Disconnetti",
+        secChat: "Chat Tattica Stellare",
+        phChat: "Max 28 caratteri...",
+        phChatLocked: "🔒 Chat bloccata",
+        btnSendChat: "Invia Messaggio",
+        btnLockChat: "🔒 Blocca Chat",
+        btnUnlockChat: "🔓 Sblocca Chat",
+        secMove: "Muovi Pezzo (Tocco o Menu)",
+        lblOrigin: "Pezzi Disponibili (Origine):",
+        lblDest: "Destinazione Valida:",
+        btnExecMove: "Esegui Mossa",
+        piece_p: "Pedone", piece_r: "Torre", piece_n: "Cavallo", piece_b: "Alfiere", piece_q: "Regina", piece_k: "Re",
+        newMatchCanvas: "[ NUOVA PARTITA ]",
+        checkTitle: "AVVISO DI SCACCO!",
+        checkMsg: "Il Re è minacciato! Deve fuggire o essere protetto.",
+        checkmateTitle: "SCACCO MATTO!",
+        stalemateMsg: "PATTA TATTICA (STALLO)! Nessuna mossa legale disponibile.",
+        timeOutTitle: "TEMPO SCADUTO!",
+        kingCapturedTitle: "RE CATTURATO!",
+        winnerPrefix: "Congratulazioni, ha vinto",
+        gameOverBanner: "🌟 FINE PARTITA STELLARE! 🌟",
+        alertCompleteFields: "Compila tutti i campi.",
+        alertUserExists: "L'utente esiste già.",
+        alertAccountCreated: "Account creato con successo!",
+        alertBadCreds: "Credenziali non valide.",
+        alertSaved: "Partita stellare salvata con successo!",
+        alertNoSaved: "Nessuna partita salvata trovata.",
+        alertLoaded: "Partita recuperata con successo!",
+        alertNotYourTurn: "Non è il tuo turno nella partita web.",
+        alertSelectOriginDest: "Seleziona origine e destinazione.",
+        alertInvalidMove: "Mossa non valida."
+      },
+      fr: {
+        holoBadge: "PROJECTION TACTIQUE 3D EN DIRECT",
+        welcomeTitle: "BIENVENUE AUX ÉCHECS HOLOGRAPHIQUES",
+        welcomeSub: "Moteur spatial interactif · Multiversolabs",
+        loginTitle: "Accès Stellaire",
+        emailLabel: "Adresse E-mail :",
+        passLabel: "Mot de passe :",
+        enterBtn: "Connexion",
+        noAccount: "Pas de compte ? Inscrivez-vous ici",
+        forgotPass: "Mot de passe oublié ?",
+        registerTitle: "Inscription Pilote",
+        createAccountBtn: "Créer un Compte",
+        haveAccount: "J'ai déjà un compte",
+        recoverTitle: "Récupérer le Mot de Passe",
+        registeredEmailLabel: "E-mail Enregistré :",
+        sendCodeBtn: "Envoyer le Code par E-mail",
+        verifyCodeLabel: "Code de Vérification :",
+        newPassLabel: "Nouveau Mot de Passe :",
+        confirmResetBtn: "Confirmer et Changer",
+        backLogin: "Retour à la Connexion",
+        matchSetupTitle: "Configuration de Partie",
+        p1NameLabel: "Votre Indicatif / Nom (Joueur 1) :",
+        p2NameLabel: "Nom de l'Adversaire (Joueur 2 - Local) :",
+        fleetIdLabel: "ID Unique de Flotte :",
+        gameModeLabel: "Mode de Jeu :",
+        modeLocal: "2 Joueurs (Même Appareil)",
+        modeAI: "Vs Ordinateur (IA Holographique)",
+        modeWeb: "Multijoueur Web (En ligne)",
+        yourColorLabel: "Couleur de vos Pièces (Camp 1) :",
+        p1ColorLabel: "Couleur Pièces Joueur 1 (Sirius) :",
+        p2ColorLabel: "Couleur Pièces Joueur 2 (Vega) :",
+        pieceModelLabel: "Modèle Géométrique des Pièces :",
+        model1: "Modèle 1 : Polyèdres Stellaires",
+        model2: "Modèle 2 : Formes Géométriques / Tores",
+        timerModeLabel: "Chronomètre par Coup (Tournoi) :",
+        timerOff: "Sans Chronomètre (Libre)",
+        timer30: "30 Secondes par Coup",
+        timer60: "60 Secondes par Coup",
+        webRoomLabel: "Code de Salle Web :",
+        createRoomBtn: "Créer une Salle Web (Hôte)",
+        joinRoomBtn: "Rejoindre une Salle (Invité)",
+        startMatchBtn: "Démarrer Nouvelle Partie Stellaire",
+        loadMatchBtn: "Charger Partie Sauvegardée",
+        developedBy: "Développé par",
+        hudTitle: "ÉCHECS HOLOGRAPHIQUES",
+        hudMode: "Mode :",
+        hudTurn: "Tour :",
+        menuBtn: "☰ Menu",
+        turnPrefix: "TOUR :",
+        youTag: "VOUS",
+        timeLabel: "TEMPS :",
+        promoTitle: "PROMOTION DU PION !",
+        promoConfirm: "Confirmer l'Évolution",
+        secMatchCtrl: "Contrôle de Partie",
+        btnRestart: "🔄 Actualiser / Nouvelle Partie",
+        btnSave: "Sauvegarder la Partie",
+        secCamera: "Caméra et Affichage (2D / 3D)",
+        btnFullscreen: "Plein Écran",
+        btn2D: "Mode 2D Statique",
+        btnTopView: "Vue Supérieure Libre",
+        btnPerspView: "Vue Perspective 3D",
+        btnLeftView: "Observateur Gauche",
+        btnRightView: "Observateur Droite",
+        btnTheme: "Changer de Thème (Sombre / Clair)",
+        secAccount: "Compte & Administration",
+        lblPilot: "Pilote :",
+        lblRank: "Rang :",
+        lblChangePass: "Changer mon Mot de Passe :",
+        phNewPass: "Nouveau mot de passe",
+        btnUpdatePass: "Mettre à Jour",
+        lblAdminPanel: "Panneau Administrateur :",
+        btnDeleteSelAcc: "Supprimer le Compte Sélectionné",
+        btnDeleteOwnAcc: "Supprimer Mon Compte",
+        btnLogout: "Déconnexion",
+        secChat: "Chat Tactique Stellaire",
+        phChat: "Max 28 caractères...",
+        phChatLocked: "🔒 Chat verrouillé",
+        btnSendChat: "Envoyer Message",
+        btnLockChat: "🔒 Verrouiller Chat",
+        btnUnlockChat: "🔓 Déverrouiller Chat",
+        secMove: "Déplacer Pièce (Tactile ou Menu)",
+        lblOrigin: "Pièces Disponibles (Origine) :",
+        lblDest: "Destination Valide :",
+        btnExecMove: "Exécuter le Coup",
+        piece_p: "Pion", piece_r: "Tour", piece_n: "Cavalier", piece_b: "Fou", piece_q: "Dame", piece_k: "Roi",
+        newMatchCanvas: "[ NOUVELLE PARTIE ]",
+        checkTitle: "ALERTE ÉCHEC !",
+        checkMsg: "Le Roi est menacé ! Il doit fuir ou être protégé.",
+        checkmateTitle: "ÉCHEC ET MAT !",
+        stalemateMsg: "NULLE TACTIQUE (PAT) ! Aucun coup légal disponible.",
+        timeOutTitle: "TEMPS ÉCOULÉ !",
+        kingCapturedTitle: "ROI CAPTURÉ !",
+        winnerPrefix: "Félicitations, le vainqueur est",
+        gameOverBanner: "🌟 FIN DE PARTIE STELLAIRE ! 🌟",
+        alertCompleteFields: "Veuillez remplir tous les champs.",
+        alertUserExists: "Cet utilisateur existe déjà.",
+        alertAccountCreated: "Compte créé avec succès !",
+        alertBadCreds: "Identifiants incorrects.",
+        alertSaved: "Partie stellaire sauvegardée !",
+        alertNoSaved: "Aucune partie sauvegardée trouvée.",
+        alertLoaded: "Partie chargée avec succès !",
+        alertNotYourTurn: "Ce n'est pas votre tour dans la partie web.",
+        alertSelectOriginDest: "Sélectionnez l'origine et la destination.",
+        alertInvalidMove: "Coup non valide."
+      }
+    };
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.es[key] || key;
     }
-    window.addEventListener('resize', resizeMatrix);
-    resizeMatrix();
 
-    const matrixChars = "01ΔΩΨXOF♔♕♖♗♘♙✦✧★";
-    const mFontSize = 14;
-    let mColumns = Math.floor(mCanvas.width / mFontSize);
-    let mDrops = Array(mColumns).fill(1);
-
-    function drawMatrixRain() {
-      mCtx.fillStyle = 'rgba(0, 10, 20, 0.15)';
-      mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
-      mCtx.font = mFontSize + 'px monospace';
-      for (let i = 0; i < mDrops.length; i++) {
-        const text = matrixChars.charAt(Math.floor(Math.random() * matrixChars.length));
-        mCtx.fillStyle = Math.random() > 0.4 ? '#00ffff' : '#ff00aa';
-        mCtx.fillText(text, i * mFontSize, mDrops[i] * mFontSize);
-        if (mDrops[i] * mFontSize > mCanvas.height && Math.random() > 0.975) {
-          mDrops[i] = 0;
-        }
-        mDrops[i]++;
+    function setLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.innerText = t(key);
+      });
+      document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+        const key = el.getAttribute('data-i18n-ph');
+        el.placeholder = t(key);
+      });
+      applyChatLockState(isChatLocked, false);
+      if (document.getElementById('game-ui').style.display === 'block') {
+        updateAvailablePiecesUI();
       }
     }
-    const matrixInterval = setInterval(drawMatrixRain, 40);
 
+    // --- ESTADO GLOBAL ---
     let usersDB = JSON.parse(localStorage.getItem('chess_users')) || [
       { email: 'sirius@cosmos.com', pass: '1234', games: 0, level: 'Novato Estelar', id: 'SIR-8942-X' },
       { email: 'vega@cosmos.com', pass: '1234', games: 0, level: 'Novato Estelar', id: 'VEG-1109-Y' }
@@ -458,12 +1059,12 @@
     let peer = null;
     let peerConn = null;
     let isIntentionalPeerReset = false;
-    let bluetoothDevice = null;
     let myAssignedColor = 'cyan';
     let generatedRecoveryCode = null;
     let enPassantTarget = null;
     let isChatLocked = false;
-    
+    let isWelcomeShowcase = true;
+
     let timerSetting = 'off';
     let turnTimeLeft = 30;
     let turnTimerInterval = null;
@@ -501,12 +1102,12 @@
     function handleRegister() {
       const email = document.getElementById('regEmail').value.trim();
       const pass = document.getElementById('regPass').value.trim();
-      if (!email || !pass) { alert("Completa todos los campos."); return; }
-      if (usersDB.find(u => u.email === email)) { alert("El usuario ya existe."); return; }
+      if (!email || !pass) { alert(t('alertCompleteFields')); return; }
+      if (usersDB.find(u => u.email === email)) { alert(t('alertUserExists')); return; }
       const newID = generateIDForUser(email);
       usersDB.push({ email, pass, games: 0, level: 'Novato Estelar', id: newID });
       saveUsers();
-      alert("¡Cuenta creada con éxito!");
+      alert(t('alertAccountCreated'));
       switchAuthView('login');
     }
 
@@ -514,7 +1115,7 @@
       const email = document.getElementById('loginEmail').value.trim();
       const pass = document.getElementById('loginPass').value.trim();
       const found = usersDB.find(u => u.email === email && u.pass === pass);
-      if (!found) { alert("Credenciales incorrectas."); return; }
+      if (!found) { alert(t('alertBadCreds')); return; }
       if (!found.id) { found.id = generateIDForUser(found.email); saveUsers(); }
       currentUser = found;
       document.getElementById('userGeneratedID').innerText = currentUser.id;
@@ -523,11 +1124,11 @@
 
     function sendRecoveryCode() {
       const email = document.getElementById('forgotEmail').value.trim();
-      if (!email) { alert("Ingresa tu correo electrónico registrado."); return; }
+      if (!email) { alert(t('alertCompleteFields')); return; }
       const found = usersDB.find(u => u.email === email);
-      if (!found) { alert("El correo no se encuentra en el registro de la flota."); return; }
+      if (!found) { alert(t('alertBadCreds')); return; }
       generatedRecoveryCode = Math.floor(100000 + Math.random() * 900000).toString();
-      alert(`[CORREO INTERNO]\nCódigo estelar de seguridad: ${generatedRecoveryCode}`);
+      alert(`[CODE]: ${generatedRecoveryCode}`);
       document.getElementById('forgotCodeStep').style.display = 'block';
     }
 
@@ -535,13 +1136,13 @@
       const email = document.getElementById('forgotEmail').value.trim();
       const codeInput = document.getElementById('forgotCodeInput').value.trim();
       const newPass = document.getElementById('forgotNewPass').value.trim();
-      if (!codeInput || !newPass) { alert("Completa todos los campos."); return; }
-      if (codeInput !== generatedRecoveryCode) { alert("Código incorrecto."); return; }
+      if (!codeInput || !newPass) { alert(t('alertCompleteFields')); return; }
+      if (codeInput !== generatedRecoveryCode) { alert(t('alertBadCreds')); return; }
       const found = usersDB.find(u => u.email === email);
       if (found) {
         found.pass = newPass;
         saveUsers();
-        alert("¡Contraseña restablecida con éxito!");
+        alert(t('alertAccountCreated'));
         document.getElementById('forgotCodeStep').style.display = 'none';
         switchAuthView('login');
       }
@@ -550,10 +1151,9 @@
     function onModeOptionChange() {
       const mode = document.getElementById('gameModeInput').value;
       document.getElementById('webConfigGroup').style.display = mode === 'web' ? 'block' : 'none';
-      document.getElementById('btConfigGroup').style.display = mode === 'bluetooth' ? 'block' : 'none';
       document.getElementById('localOpponentGroup').style.display = mode === 'local' ? 'block' : 'none';
-      document.getElementById('startModeBtn').style.display = (mode === 'web' || mode === 'bluetooth') ? 'none' : 'block';
-      
+      document.getElementById('startModeBtn').style.display = (mode === 'web') ? 'none' : 'block';
+
       if (mode === 'local') {
         document.getElementById('singleColorPickerGroup').style.display = 'none';
         document.getElementById('dualColorPickerGroup').style.display = 'block';
@@ -586,15 +1186,18 @@
         cleanupPeerSession();
       }
 
+      isWelcomeShowcase = false;
+      controls.autoRotate = false;
+
       currentGameMode = document.getElementById('gameModeInput').value;
       timerSetting = document.getElementById('timerModeInput').value;
       currentPieceModelSet = parseInt(document.getElementById('authPieceModelInput').value) || 1;
-      
+
       const pInput = document.getElementById('playerNameInput').value.trim() || "Piloto Sirius 🚀";
       player1Name = pInput;
 
       if (currentGameMode === 'ai') {
-        player2Name = "Computadora IA 🤖";
+        player2Name = "IA Holográfica 🤖";
         myAssignedColor = 'cyan';
       } else if (currentGameMode === 'local') {
         player2Name = document.getElementById('opponentNameInput').value.trim() || "Piloto Vega 🛸";
@@ -603,12 +1206,9 @@
         if (!keepWebConn) {
           myAssignedColor = 'cyan';
         }
-        if (!player2Name || player2Name === "Esperando Conexión...") {
-          player2Name = "Esperando Conexión...";
+        if (!player2Name || player2Name === "...") {
+          player2Name = "...";
         }
-      } else {
-        player2Name = "Piloto Bluetooth 📱";
-        myAssignedColor = 'cyan';
       }
 
       isGameOver = false;
@@ -622,9 +1222,6 @@
         const c2 = document.getElementById('player2ColorPicker').value;
         matCyan.color.setHex(parseInt(c1.replace('#', ''), 16));
         matMagenta.color.setHex(parseInt(c2.replace('#', ''), 16));
-      } else if (currentGameMode === 'web') {
-        const chosenHex = document.getElementById('playerColorPicker').value;
-        applyInitialPlayerColor(chosenHex);
       } else {
         const chosenHex = document.getElementById('playerColorPicker').value;
         applyInitialPlayerColor(chosenHex);
@@ -633,12 +1230,10 @@
       resetBoardToInitialState();
 
       document.getElementById('auth-screen').style.display = 'none';
-      const mC = document.getElementById('matrixCanvas');
-      if (mC) mC.style.display = 'none';
-
+      document.getElementById('langBar').style.display = 'none';
       document.getElementById('game-ui').style.display = 'block';
-      
-      document.getElementById('adminProfileName').innerText = currentUser ? currentUser.email : 'Invitado';
+
+      document.getElementById('adminProfileName').innerText = currentUser ? currentUser.email : 'Guest';
       document.getElementById('adminProfileID').innerText = currentUser ? currentUser.id : 'N/A';
       document.getElementById('activeModeLabel').innerText = currentGameMode.toUpperCase();
 
@@ -714,7 +1309,6 @@
           peerConn.send(payload);
           return true;
         } catch (err) {
-          console.error('Error enviando paquete WebRTC:', err);
           return false;
         }
       }
@@ -757,7 +1351,7 @@
           clearInterval(turnTimerInterval);
           cleanupPeerSession();
           const winnerName = (currentTurn === 'cyan') ? player2Name : player1Name;
-          triggerGameOver(`¡TIEMPO AGOTADO!\n¡Felicidades, ganó ${winnerName.toUpperCase()}!\n\nEstadísticas:\nSirius - Movs: ${stats.cyan.moves}, T: ${Math.round(stats.cyan.totalTime)}s\nVega - Movs: ${stats.magenta.moves}, T: ${Math.round(stats.magenta.totalTime)}s`);
+          triggerGameOver(`${t('timeOutTitle')} ${t('winnerPrefix')} ${winnerName.toUpperCase()}!`);
         }
       }, 1000);
     }
@@ -772,10 +1366,9 @@
       isGameOver = true;
       clearInterval(turnTimerInterval);
       cleanupPeerSession();
-      createChatSprite("🌟 ¡FIN DE PARTIDA ESTELAR! 🌟", announcementText, "#ffaa00", true);
+      createChatSprite(t('gameOverBanner'), announcementText, "#ffaa00", true);
     }
 
-    // TABLERO RESTAURADO: JUGADOR CYAN ABAJO (FILAS 6 Y 7), OPONENTE ARRIBA (FILAS 0 Y 1)
     function resetBoardToInitialState() {
       currentTurn = 'cyan';
       enPassantTarget = null;
@@ -783,7 +1376,7 @@
       selectedPieceCoords = null;
       clearInterval(turnTimerInterval);
       isGameOver = false;
-      
+
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           if (boardState[r][c]) {
@@ -797,7 +1390,6 @@
       for (let c = 0; c < 8; c++) {
         placePiece('p', 'cyan', 6, c);
         placePiece(setupArr[c], 'cyan', 7, c);
-        
         placePiece('p', 'magenta', 1, c);
         placePiece(setupArr[c], 'magenta', 0, c);
       }
@@ -815,14 +1407,17 @@
         userEmail: currentUser ? currentUser.email : 'guest'
       };
       localStorage.setItem('hologram_chess_saved_game', JSON.stringify(gameState));
-      alert("¡Partida estelar guardada correctamente!");
+      alert(t('alertSaved'));
     }
 
     function loadSavedGameSession() {
       const savedData = localStorage.getItem('hologram_chess_saved_game');
-      if (!savedData) { alert("No se encontró ninguna partida guardada."); return; }
+      if (!savedData) { alert(t('alertNoSaved')); return; }
 
       cleanupPeerSession();
+      isWelcomeShowcase = false;
+      controls.autoRotate = false;
+
       const state = JSON.parse(savedData);
       if (!currentUser) currentUser = usersDB[0];
 
@@ -835,9 +1430,7 @@
       applyBoardSnapshot(state.board, state.turn || 'cyan', null);
 
       document.getElementById('auth-screen').style.display = 'none';
-      const mC = document.getElementById('matrixCanvas');
-      if (mC) mC.style.display = 'none';
-
+      document.getElementById('langBar').style.display = 'none';
       document.getElementById('game-ui').style.display = 'block';
       document.getElementById('adminProfileName').innerText = currentUser.email;
       document.getElementById('adminProfileID').innerText = currentUser.id || 'N/A';
@@ -854,7 +1447,7 @@
       updateAdminUserList();
       updateAvailablePiecesUI();
       startTurnTimer();
-      alert("¡Partida recuperada con éxito!");
+      alert(t('alertLoaded'));
     }
 
     function applyInitialPlayerColor(hexVal) {
@@ -875,16 +1468,15 @@
       if (el) el.innerText = msg || '';
     }
 
-    // CONEXIÓN PEERJS UNIFICADA Y BLINDADA
     function initWebConnection(type) {
       const rawRoomId = document.getElementById('webRoomInput').value.trim();
-      if (!rawRoomId) { alert("Escribe un código o nombre de Sala válido."); return; }
-      
+      if (!rawRoomId) { alert(t('alertCompleteFields')); return; }
+
       const roomId = 'multiversolabs-chess-' + rawRoomId;
       player1Name = document.getElementById('playerNameInput').value.trim() || "Piloto Sirius 🚀";
       currentGameMode = 'web';
       cleanupPeerSession();
-      setWebStatus(type === 'host' ? `Creando sala '${rawRoomId}'...` : `Conectando a '${rawRoomId}'...`);
+      setWebStatus(`... ${rawRoomId}`);
 
       const peerConfig = {
         config: {
@@ -894,40 +1486,36 @@
           ]
         }
       };
-      
+
       if (type === 'host') {
         myAssignedColor = 'cyan';
         peer = new Peer(roomId, peerConfig);
-        
+
         peer.on('open', () => {
-          setWebStatus(`Sala '${rawRoomId}' activa. Esperando oponente...`);
+          setWebStatus(`HOST: ${rawRoomId}`);
           startSelectedGameMode({ keepWebConn: true });
-          createChatSprite("SALA WEB ACTIVA", `Sala '${rawRoomId}' lista. Esperando a que se una el oponente...`, "#00ffff", false);
+          createChatSprite("HOST", `Room '${rawRoomId}' ready...`, "#00ffff", false);
         });
 
         peer.on('error', (err) => {
           setWebStatus('');
-          if (err.type === 'unavailable-id') {
-            alert(`La sala '${rawRoomId}' ya está en uso. Prueba con otro código.`);
-          } else {
-            alert(`Error de red Web (Host): ${err.type}`);
-          }
+          alert(`Web Error: ${err.type}`);
           cleanupPeerSession();
         });
 
         peer.on('connection', (conn) => {
           if (peerConn && peerConn.open) {
-            try { conn.send({ type: 'error', message: 'La sala ya está llena.' }); } catch(e){}
+            try { conn.send({ type: 'error', message: 'Room full.' }); } catch(e){}
             setTimeout(() => { try { conn.close(); } catch(e){} }, 200);
             return;
           }
           peerConn = conn;
           setupPeerListeners();
           conn.on('open', () => {
-            setWebStatus(`Oponente conectado a '${rawRoomId}'.`);
+            setWebStatus(`OK: ${rawRoomId}`);
             sendSyncProfile();
             sendSyncState();
-            createChatSprite("ENLACE ESTABLECIDO", "¡Oponente conectado! Comienza la partida web.", "#00ffaa", false);
+            createChatSprite("LINK OK", "Opponent connected!", "#00ffaa", false);
           });
         });
 
@@ -938,9 +1526,9 @@
         peer.on('open', () => {
           peerConn = peer.connect(roomId, { reliable: true });
           setupPeerListeners();
-          
+
           peerConn.on('open', () => {
-            setWebStatus(`Conectado a '${rawRoomId}'.`);
+            setWebStatus(`OK: ${rawRoomId}`);
             startSelectedGameMode({ keepWebConn: true });
             const sign = getCameraSign();
             camera.position.set(0, 8, 10 * sign);
@@ -951,11 +1539,7 @@
 
         peer.on('error', (err) => {
           setWebStatus('');
-          if (err.type === 'peer-unavailable') {
-            alert(`La sala '${rawRoomId}' no existe o el Host aún no la ha creado.`);
-          } else {
-            alert(`Error al unirse a la sala web: ${err.type}`);
-          }
+          alert(`Web Error: ${err.type}`);
           cleanupPeerSession();
         });
       }
@@ -1001,12 +1585,7 @@
         if (isIntentionalPeerReset) return;
         peerConn = null;
         cleanupPeerSession();
-        triggerGameOver("CONEXIÓN PERDIDA\nEl oponente se ha desconectado de la sala web.");
-      });
-
-      peerConn.on('error', (err) => {
-        if (isIntentionalPeerReset) return;
-        console.error('Error en conexión Peer:', err);
+        triggerGameOver("CONNECTION LOST");
       });
     }
 
@@ -1014,30 +1593,15 @@
       isChatLocked = locked;
       const chatInp = document.getElementById('chatInput');
       const lockBtn = document.getElementById('chatLockBtn');
-      chatInp.disabled = isChatLocked;
-      chatInp.placeholder = isChatLocked ? "🔒 Chat bloqueado" : "Máx 28 caracteres...";
+      if (chatInp) {
+        chatInp.disabled = isChatLocked;
+        chatInp.placeholder = isChatLocked ? t('phChatLocked') : t('phChat');
+      }
       if (lockBtn) {
-        lockBtn.innerText = isChatLocked ? "🔓 Desbloquear Chat" : "🔒 Bloquear Chat";
-        lockBtn.style.background = isChatLocked ? "rgba(0,255,170,0.3)" : "rgba(255,50,50,0.3)";
-        lockBtn.style.color = isChatLocked ? "#00ffaa" : "#ff8888";
+        lockBtn.innerText = isChatLocked ? t('btnUnlockChat') : t('btnLockChat');
       }
       if (showNotice) {
-        createChatSprite("SISTEMA", isChatLocked ? "Chat bloqueado." : "Chat desbloqueado.", "#ffaa00");
-      }
-    }
-
-    async function initBluetoothConnection() {
-      try {
-        if (!navigator.bluetooth) {
-          alert("Se requiere entorno seguro (HTTPS) para habilitar Bluetooth.");
-          return;
-        }
-        bluetoothDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
-        alert(`Bluetooth conectado: ${bluetoothDevice.name}`);
-        currentGameMode = 'bluetooth';
-        startSelectedGameMode();
-      } catch (err) {
-        alert("Conexión Bluetooth cancelada o no disponible.");
+        createChatSprite("SYSTEM", isChatLocked ? t('phChatLocked') : t('btnUnlockChat'), "#ffaa00");
       }
     }
 
@@ -1052,9 +1616,11 @@
       clearInterval(turnTimerInterval);
       cleanupPeerSession();
       setWebStatus('');
+      isWelcomeShowcase = true;
+      controls.autoRotate = true;
+      resetBoardToInitialState();
       document.getElementById('game-ui').style.display = 'none';
-      const mC = document.getElementById('matrixCanvas');
-      if (mC) mC.style.display = 'block';
+      document.getElementById('langBar').style.display = 'flex';
       document.getElementById('auth-screen').style.display = 'flex';
       switchAuthView('login');
     }
@@ -1066,23 +1632,23 @@
       if (currentUser.games >= 15) title = 'Maestro Galáctico';
       if (currentUser.games >= 30) title = 'Leyenda del Cosmos';
       currentUser.level = title;
-      document.getElementById('adminRankDisplay').innerText = `${title} (${currentUser.games} juegos)`;
+      document.getElementById('adminRankDisplay').innerText = `${title} (${currentUser.games})`;
       saveUsers();
     }
 
     function userChangePassword() {
       if (!currentUser) return;
       const newPass = document.getElementById('userNewPass').value.trim();
-      if (!newPass) { alert("Ingresa contraseña."); return; }
+      if (!newPass) { alert(t('alertCompleteFields')); return; }
       currentUser.pass = newPass;
       saveUsers();
-      alert("Contraseña actualizada.");
+      alert(t('alertAccountCreated'));
       document.getElementById('userNewPass').value = '';
     }
 
     function userDeleteOwnAccount() {
       if (!currentUser) return;
-      if (confirm("¿Eliminar tu cuenta?")) {
+      if (confirm("OK?")) {
         const idx = usersDB.findIndex(u => u.email === currentUser.email);
         if (idx !== -1) usersDB.splice(idx, 1);
         saveUsers();
@@ -1100,11 +1666,10 @@
 
     function adminDeleteSelectedAccount() {
       const idx = document.getElementById('adminUserSelect').value;
-      if (usersDB.length <= 1) { alert("Debe haber una cuenta mínima."); return; }
+      if (usersDB.length <= 1) return;
       usersDB.splice(idx, 1);
       saveUsers();
       updateAdminUserList();
-      alert("Cuenta eliminada.");
     }
 
     function toggleAccordion(id) {
@@ -1121,29 +1686,31 @@
     let currentTurn = 'cyan';
     let chatMessagesLeft = 3;
     let pendingPromotion = null;
-    
-    const darkBg = 0x000000;
-    const lightBg = 0xffffff;
+
+    const darkBg = 0x05070a;
+    const lightBg = 0xe8eef3;
     scene.background = new THREE.Color(darkBg);
     scene.fog = new THREE.FogExp2(darkBg, 0.015);
 
     const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 10, 10);
+    camera.position.set(0, 7.5, 9.5);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0, 0);
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.2;
 
     // ESTRELLAS
     const starsGroup = new THREE.Group();
     scene.add(starsGroup);
     const starGeometry = new THREE.BufferGeometry();
-    const starPositions = new Float32Array(3600);
-    for (let i = 0; i < 3600; i += 3) {
+    const starPositions = new Float32Array(3000);
+    for (let i = 0; i < 3000; i += 3) {
       starPositions[i] = (Math.random() - 0.5) * 80;
       starPositions[i + 1] = (Math.random() - 0.5) * 80;
       starPositions[i + 2] = (Math.random() - 0.5) * 80;
@@ -1155,16 +1722,16 @@
     const starCtx = starCanvas.getContext('2d');
     starCtx.fillStyle = '#ffffff'; starCtx.beginPath(); starCtx.arc(8, 8, 6, 0, Math.PI * 2); starCtx.fill();
     const starTexture = new THREE.CanvasTexture(starCanvas);
-    const starMaterial = new THREE.PointsMaterial({ color: 0x00ffff, size: 0.35, map: starTexture, transparent: true, opacity: 0.8 });
+    const starMaterial = new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.32, map: starTexture, transparent: true, opacity: 0.75 });
     starsGroup.add(new THREE.Points(starGeometry, starMaterial));
 
-    const matBoardLight = new THREE.MeshBasicMaterial({ color: 0x005577, transparent: true, opacity: 0.4 });
-    const matBoardDark = new THREE.MeshBasicMaterial({ color: 0x001122, transparent: true, opacity: 0.6 });
-    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.8 });
+    const matBoardLight = new THREE.MeshBasicMaterial({ color: 0x005577, transparent: true, opacity: 0.38 });
+    const matBoardDark = new THREE.MeshBasicMaterial({ color: 0x001122, transparent: true, opacity: 0.58 });
+    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.75 });
 
     const boardGroup = new THREE.Group();
     scene.add(boardGroup);
-    
+
     const boardState = Array(8).fill(null).map(() => Array(8).fill(null));
     const tileMeshes = Array(8).fill(null).map(() => Array(8).fill(null));
     const tileSize = 0.9;
@@ -1188,7 +1755,7 @@
     }
 
     const borderGeo = new THREE.BoxGeometry(8 * tileSize + 0.4, 0.1, 8 * tileSize + 0.4);
-    const borderMesh = new THREE.Mesh(borderGeo, new THREE.MeshBasicMaterial({ color: 0x002233, transparent: true, opacity: 0.8 }));
+    const borderMesh = new THREE.Mesh(borderGeo, new THREE.MeshBasicMaterial({ color: 0x0d1620, transparent: true, opacity: 0.85 }));
     borderMesh.position.set(0, -0.1, 0);
     boardGroup.add(borderMesh);
 
@@ -1196,7 +1763,7 @@
       const canvas = document.createElement('canvas');
       canvas.width = 128; canvas.height = 128;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#00ffff'; ctx.font = 'Bold 70px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00f0ff'; ctx.font = 'Bold 70px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(text, 64, 64);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true }));
       sprite.scale.set(0.6, 0.6, 1);
@@ -1216,7 +1783,18 @@
       const sRight = createTextSprite(labelNum); sRight.position.set(offset + tileSize * 0.75, 0.1, posZ); boardGroup.add(sRight);
     }
 
+    // AVISOS EN CANVAS 3D CON ESTÉTICA MATE TRANSLÚCIDA Y REFLEJO
     let activeChatSprite = null;
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
 
     function createChatSprite(sender, message, colorHex, showRefreshBtn = false) {
       if (activeChatSprite) {
@@ -1226,32 +1804,50 @@
       }
 
       const canvas = document.createElement('canvas');
-      canvas.width = 512; canvas.height = showRefreshBtn ? 220 : 180;
+      canvas.width = 512;
+      canvas.height = showRefreshBtn ? 224 : 184;
       const ctx = canvas.getContext('2d');
 
-      ctx.fillStyle = 'rgba(0, 15, 25, 0.95)';
+      // Fondo mate translúcido degradado
+      const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      bgGrad.addColorStop(0, 'rgba(20, 27, 38, 0.86)');
+      bgGrad.addColorStop(1, 'rgba(10, 14, 20, 0.90)');
+      drawRoundedRect(ctx, 6, 6, canvas.width - 12, canvas.height - 12, 18);
+      ctx.fillStyle = bgGrad;
+      ctx.fill();
+
+      // Reflejo diagonal especular sutil
+      ctx.save();
+      ctx.clip();
+      const glossGrad = ctx.createLinearGradient(0, 0, canvas.width * 0.85, canvas.height * 0.85);
+      glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+      glossGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.03)');
+      glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glossGrad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = colorHex; ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+      ctx.restore();
+
+      // Borde mate con acento
+      ctx.strokeStyle = colorHex;
+      ctx.lineWidth = 3;
+      drawRoundedRect(ctx, 6, 6, canvas.width - 12, canvas.height - 12, 18);
+      ctx.stroke();
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = colorHex; 
-      ctx.font = 'Bold 22px monospace'; 
-      ctx.shadowColor = colorHex; 
-      ctx.shadowBlur = 10;
-      ctx.fillText(sender, 256, 30);
+      ctx.fillStyle = colorHex;
+      ctx.font = 'bold 21px sans-serif';
+      ctx.fillText(sender, 256, 38);
 
-      ctx.shadowBlur = 0;
-      ctx.font = '15px monospace'; 
-      ctx.fillStyle = '#ffffff';
-      
+      ctx.font = '15px sans-serif';
+      ctx.fillStyle = '#e6f4f8';
+
       const words = message.split(' ');
       const lines = [];
       let currentLine = '';
-      
+
       words.forEach(w => {
         const testLine = currentLine + w + ' ';
-        if (ctx.measureText(testLine).width > 440) {
+        if (ctx.measureText(testLine).width > 430) {
           lines.push(currentLine.trim());
           currentLine = w + ' ';
         } else {
@@ -1260,24 +1856,26 @@
       });
       if (currentLine.trim()) lines.push(currentLine.trim());
 
-      const startY = 70;
+      const startY = 74;
       lines.forEach((line, index) => {
         ctx.fillText(line, 256, startY + (index * 22));
       });
 
       if (showRefreshBtn) {
-        ctx.fillStyle = 'rgba(0, 255, 255, 0.3)';
-        ctx.fillRect(156, canvas.height - 45, 200, 32);
-        ctx.strokeStyle = '#00ffff';
-        ctx.strokeRect(156, canvas.height - 45, 200, 32);
-        ctx.fillStyle = '#00ffff'; 
-        ctx.font = 'Bold 14px monospace';
-        ctx.fillText("[ NUEVA PARTIDA ]", 256, canvas.height - 24);
+        drawRoundedRect(ctx, 146, canvas.height - 48, 220, 32, 10);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(t('newMatchCanvas'), 256, canvas.height - 27);
       }
 
       const texture = new THREE.CanvasTexture(canvas);
       activeChatSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-      activeChatSprite.scale.set(4.2, showRefreshBtn ? 1.8 : 1.4, 1);
+      activeChatSprite.scale.set(4.2, showRefreshBtn ? 1.85 : 1.45, 1);
       activeChatSprite.position.set(0, 2.8, 0);
       scene.add(activeChatSprite);
     }
@@ -1308,6 +1906,7 @@
     let selectedPieceCoords = null;
 
     window.addEventListener('pointerdown', (event) => {
+      if (isWelcomeShowcase) return;
       mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
@@ -1383,7 +1982,7 @@
         for (let c = 0; c < 8; c++) {
           const tile = tileMeshes[r][c];
           tile.material.color.setHex(tile.userData.isDark ? 0x001122 : 0x005577);
-          tile.material.opacity = tile.userData.isDark ? 0.6 : 0.4;
+          tile.material.opacity = tile.userData.isDark ? 0.58 : 0.38;
         }
       }
     }
@@ -1394,7 +1993,7 @@
       const effectGroup = new THREE.Group();
       effectGroup.position.copy(position);
       scene.add(effectGroup);
-      const pCount = 200;
+      const pCount = 160;
       const pGeo = new THREE.BufferGeometry();
       const pPos = new Float32Array(pCount * 3);
       const pAngles = new Float32Array(pCount);
@@ -1413,7 +2012,7 @@
       let progress = 0;
       activeEffects.push({
         update: (delta) => {
-          progress += delta / 0.8;
+          progress += delta / 0.7;
           if (progress < 1.0) {
             const posAttr = pGeo.attributes.position;
             for (let i = 0; i < pCount; i++) {
@@ -1437,7 +2036,7 @@
       const effectGroup = new THREE.Group();
       effectGroup.position.copy(position);
       scene.add(effectGroup);
-      const pCount = 250;
+      const pCount = 180;
       const pGeo = new THREE.BufferGeometry();
       const pPos = new Float32Array(pCount * 3);
       const pVelocities = [];
@@ -1455,7 +2054,7 @@
       let progress = 0;
       activeEffects.push({
         update: (delta) => {
-          progress += delta / 0.6;
+          progress += delta / 0.55;
           if (progress < 1.0) {
             const posAttr = pGeo.attributes.position;
             for (let i = 0; i < pCount; i++) {
@@ -1475,6 +2074,7 @@
       });
     }
 
+    // SOLO MODELO 1 Y MODELO 2 (LIGERO)
     function createPieceGeometry(type) {
       if (currentPieceModelSet === 1) {
         switch (type) {
@@ -1485,7 +2085,7 @@
           case 'q': return new THREE.DodecahedronGeometry(0.3);
           case 'k': return new THREE.IcosahedronGeometry(0.35);
         }
-      } else if (currentPieceModelSet === 2) {
+      } else {
         switch (type) {
           case 'p': return new THREE.CylinderGeometry(0.15, 0.25, 0.5, 6);
           case 'r': return new THREE.CylinderGeometry(0.3, 0.3, 0.5, 4);
@@ -1494,40 +2094,6 @@
           case 'q': return new THREE.TorusGeometry(0.25, 0.1, 8, 16);
           case 'k': return new THREE.CylinderGeometry(0.2, 0.3, 0.7, 6);
         }
-      } else {
-        let points = [];
-        if (type === 'p') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.28, 0.04), new THREE.Vector2(0.22, 0.1),
-            new THREE.Vector2(0.12, 0.25), new THREE.Vector2(0.1, 0.35), new THREE.Vector2(0.18, 0.42), new THREE.Vector2(0, 0.48)
-          ];
-        } else if (type === 'r') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.3, 0.05), new THREE.Vector2(0.25, 0.12),
-            new THREE.Vector2(0.22, 0.38), new THREE.Vector2(0.28, 0.45), new THREE.Vector2(0.28, 0.52)
-          ];
-        } else if (type === 'n') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.3, 0.04), new THREE.Vector2(0.22, 0.12),
-            new THREE.Vector2(0.28, 0.22), new THREE.Vector2(0.35, 0.35), new THREE.Vector2(0.15, 0.46), new THREE.Vector2(0, 0.52)
-          ];
-        } else if (type === 'b') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.3, 0.05), new THREE.Vector2(0.2, 0.15),
-            new THREE.Vector2(0.12, 0.35), new THREE.Vector2(0.2, 0.46), new THREE.Vector2(0.08, 0.55), new THREE.Vector2(0, 0.6)
-          ];
-        } else if (type === 'q') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.32, 0.05), new THREE.Vector2(0.24, 0.15),
-            new THREE.Vector2(0.14, 0.35), new THREE.Vector2(0.28, 0.46), new THREE.Vector2(0.22, 0.56), new THREE.Vector2(0, 0.63)
-          ];
-        } else if (type === 'k') {
-          points = [
-            new THREE.Vector2(0, 0), new THREE.Vector2(0.34, 0.05), new THREE.Vector2(0.26, 0.15),
-            new THREE.Vector2(0.15, 0.38), new THREE.Vector2(0.28, 0.5), new THREE.Vector2(0.2, 0.62), new THREE.Vector2(0, 0.7)
-          ];
-        }
-        return new THREE.LatheGeometry(points, 16);
       }
     }
 
@@ -1537,14 +2103,6 @@
       mesh.position.set(col * tileSize - offset, 0.3, row * tileSize - offset);
       mesh.userData = { type, color, row, col, hasMoved: false };
       scene.add(mesh);
-
-      if (type === 'k' && currentPieceModelSet === 3) {
-        const crossGeo = new THREE.BoxGeometry(0.1, 0.2, 0.1);
-        const crossMesh = new THREE.Mesh(crossGeo, color === 'cyan' ? matCyan : matMagenta);
-        crossMesh.position.set(0, 0.42, 0);
-        mesh.add(crossMesh);
-      }
-
       boardState[row][col] = mesh;
     }
 
@@ -1645,13 +2203,13 @@
       if (isKingInCheck(currentTurn)) {
         if (!hasAnyValidMoves(currentTurn)) {
           const winnerName = (currentTurn === 'cyan') ? player2Name : player1Name;
-          triggerGameOver(`¡JAQUE MATE!\n¡Felicidades, ganó ${winnerName.toUpperCase()}!\n\nEstadísticas:\nSirius - Movs: ${stats.cyan.moves}, T: ${Math.round(stats.cyan.totalTime)}s\nVega - Movs: ${stats.magenta.moves}, T: ${Math.round(stats.magenta.totalTime)}s`);
+          triggerGameOver(`${t('checkmateTitle')} ${t('winnerPrefix')} ${winnerName.toUpperCase()}!`);
         } else {
-          triggerWarningNotice("¡AVISO DE JAQUE!", "¡El Rey está amenazado! Debe escapar o protegerse.", "#ff5555");
+          triggerWarningNotice(t('checkTitle'), t('checkMsg'), "#ff5555");
         }
       } else {
         if (!hasAnyValidMoves(currentTurn)) {
-          triggerGameOver(`¡EMPATE TÁCTICO / JUEGO TRABADO (AHOGADO)!\nNo hay movimientos legales disponibles para ${currentTurn === 'cyan' ? player1Name : player2Name}.\n\nEl juego ha finalizado en tablas estelares.`);
+          triggerGameOver(t('stalemateMsg'));
         }
       }
     }
@@ -1659,16 +2217,15 @@
     const fromSel = document.getElementById('fromCell');
     const toSel = document.getElementById('toCell');
     const turnDisplay = document.getElementById('turnDisplay');
-    const pieceNames = { p: 'Peón', r: 'Torre', n: 'Caballo', b: 'Alfil', q: 'Reina', k: 'Rey' };
 
     function updateAvailablePiecesUI() {
       fromSel.innerHTML = '';
       const currentNameTurn = currentTurn === 'cyan' ? player1Name : player2Name;
       const roleSuffix = (currentGameMode === 'web')
-        ? ` [TÚ: ${(myAssignedColor === 'cyan' ? player1Name : player2Name).toUpperCase()}]`
+        ? ` [${t('youTag')}: ${(myAssignedColor === 'cyan' ? player1Name : player2Name).toUpperCase()}]`
         : '';
-      turnDisplay.innerText = `TURNO: ${currentNameTurn.toUpperCase()}${roleSuffix}`;
-      turnDisplay.style.color = currentTurn === 'cyan' ? "#00ffff" : "#ff00aa";
+      turnDisplay.innerText = `${t('turnPrefix')} ${currentNameTurn.toUpperCase()}${roleSuffix}`;
+      turnDisplay.style.color = currentTurn === 'cyan' ? "#00f0ff" : "#ff4dc4";
       document.getElementById('myAssignedRoleDisplay').innerText = currentNameTurn;
 
       const canActLocally = !(currentGameMode === 'web' && currentTurn !== myAssignedColor);
@@ -1679,7 +2236,8 @@
         for (let c = 0; c < 8; c++) {
           const piece = boardState[r][c];
           if (piece && piece.userData.color === currentTurn && canActLocally) {
-            fromSel.add(new Option(`${pieceNames[piece.userData.type]} (${files[c]}${r + 1})`, `${r},${c}`));
+            const pName = t('piece_' + piece.userData.type);
+            fromSel.add(new Option(`${pName} (${files[c]}${r + 1})`, `${r},${c}`));
           }
         }
       }
@@ -1700,13 +2258,13 @@
     function movePieceUI() {
       if (isGameOver || pendingPromotion) return;
       if (currentGameMode === 'web' && currentTurn !== myAssignedColor) {
-        alert("No es tu turno en la partida web.");
+        alert(t('alertNotYourTurn'));
         return;
       }
-      if (!fromSel.value || !toSel.value) { alert("Selecciona origen y destino."); return; }
+      if (!fromSel.value || !toSel.value) { alert(t('alertSelectOriginDest')); return; }
       const [fR, fC] = fromSel.value.split(',').map(Number);
       const [tR, tC] = toSel.value.split(',').map(Number);
-      if (!isValidMove(fR, fC, tR, tC)) { alert("Movimiento no válido."); return; }
+      if (!isValidMove(fR, fC, tR, tC)) { alert(t('alertInvalidMove')); return; }
       executeMoveInternal(fR, fC, tR, tC, true);
     }
 
@@ -1762,7 +2320,7 @@
           if (isLocalInitiated) {
             sendPeerPayload({ type: 'move', fR, fC, tR, tC });
           }
-          triggerGameOver(`¡REY CAPTURADO!\n¡Felicidades, ganó ${winnerName.toUpperCase()}!\n\nEstadísticas:\nSirius - Movs: ${stats.cyan.moves}, T: ${Math.round(stats.cyan.totalTime)}s\nVega - Movs: ${stats.magenta.moves}, T: ${Math.round(stats.magenta.totalTime)}s`);
+          triggerGameOver(`${t('kingCapturedTitle')} ${t('winnerPrefix')} ${winnerName.toUpperCase()}!`);
           return;
         }
 
@@ -1838,12 +2396,6 @@
         newMesh.position.copy(pos);
         newMesh.userData = { type: choice, color, row, col, hasMoved: true };
         scene.add(newMesh);
-        if (choice === 'k' && currentPieceModelSet === 3) {
-          const crossGeo = new THREE.BoxGeometry(0.1, 0.2, 0.1);
-          const crossMesh = new THREE.Mesh(crossGeo, color === 'cyan' ? matCyan : matMagenta);
-          crossMesh.position.set(0, 0.42, 0);
-          newMesh.add(crossMesh);
-        }
         boardState[row][col] = newMesh;
         pendingPromotion = null;
         document.getElementById('promotionGroup').style.display = 'none';
@@ -1861,7 +2413,8 @@
       if (!isChatLocked) {
         chatMessagesLeft = 3;
         const chatInp = document.getElementById('chatInput');
-        chatInp.disabled = false; chatInp.placeholder = "Máx 28 caracteres...";
+        chatInp.disabled = false;
+        chatInp.placeholder = t('phChat');
         document.getElementById('chatCount').innerText = chatMessagesLeft;
       }
 
@@ -1897,7 +2450,6 @@
                   }
                   score += tr * 0.5;
                   score += Math.random() * 2;
-
                   validMoves.push({ fR: r, fC: c, tR: tr, tC: tc, score });
                 }
               }
@@ -1915,11 +2467,11 @@
 
     function togglePanel() { document.getElementById('math-panel').classList.toggle('hidden'); }
     function toggleFullscreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
-    
-    function getCameraSign() { 
-      return (myAssignedColor === 'magenta') ? -1 : 1; 
+
+    function getCameraSign() {
+      return (myAssignedColor === 'magenta') ? -1 : 1;
     }
-    
+
     function toggle2DStaticMode() {
       is2DStaticMode = !is2DStaticMode;
       controls.enabled = !is2DStaticMode;
@@ -1928,7 +2480,6 @@
       camera.position.set(0, fitHeight, 0.001 * getCameraSign());
       controls.target.set(0, 0, 0);
       controls.update();
-      alert(is2DStaticMode ? "Modo 2D Estático activado." : "Modo 3D / Cámara libre activado.");
     }
 
     function toggleTopView() {
@@ -1962,19 +2513,33 @@
       scene.fog.color.setHex(isNightMode ? darkBg : lightBg);
     }
 
+    // INICIALIZAR TABLERO EN ESCENA PARA LA BIENVENIDA HOLOGRÁFICA EN VIVO
+    resetBoardToInitialState();
+
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const delta = clock.getDelta(), t = clock.getElapsedTime();
       starsGroup.rotation.y = t * 0.02;
+
       for (let i = activeEffects.length - 1; i >= 0; i--) {
         if (!activeEffects[i].update(delta)) activeEffects.splice(i, 1);
       }
+
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          if (boardState[r][c]) boardState[r][c].rotation.y = t * 0.5;
+          const piece = boardState[r][c];
+          if (piece) {
+            piece.rotation.y = t * 0.65;
+            if (isWelcomeShowcase) {
+              piece.position.y = 0.32 + Math.sin(t * 2.2 + (r + c) * 0.5) * 0.05;
+            } else {
+              piece.position.y = 0.3;
+            }
+          }
         }
       }
+
       controls.update();
       renderer.render(scene, camera);
     }
