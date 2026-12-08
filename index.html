@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Simulador de Ajedrez Holográfico 3D - Multiversolabs</title>
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
@@ -14,6 +15,11 @@
       --accent-soft: rgba(0, 240, 255, 0.16);
       --text-main: #e6f4f8;
       --text-muted: #8fa6b2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
@@ -31,7 +37,7 @@
       background: linear-gradient(145deg, rgba(24, 32, 44, 0.78) 0%, rgba(10, 14, 20, 0.82) 100%);
       backdrop-filter: blur(16px) saturate(140%);
       -webkit-backdrop-filter: blur(16px) saturate(140%);
-      border: 1px solid var(--glass-border);
+      border: 1.5px solid var(--glass-border);
       box-shadow:
         0 12px 36px rgba(0, 0, 0, 0.55),
         inset 0 1px 0 rgba(255, 255, 255, 0.18);
@@ -71,31 +77,35 @@
       justify-content: center;
       align-items: center;
       flex-direction: column;
-      padding: 16px;
+      padding: calc(56px + env(safe-area-inset-top)) 16px calc(38px + env(safe-area-inset-bottom));
+      overflow-y: auto;
     }
 
     .welcome-hero {
       text-align: center;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       pointer-events: none;
       animation: floatHero 4s ease-in-out infinite;
+      max-width: 92vw;
+      padding: 0 8px;
     }
     .welcome-hero .holo-badge {
       display: inline-block;
-      font-size: 10px;
-      letter-spacing: 3px;
+      font-size: clamp(11px, 2.8vw, 12px);
+      letter-spacing: 2.5px;
       text-transform: uppercase;
       color: var(--accent);
-      background: rgba(0, 240, 255, 0.1);
-      border: 1px solid rgba(0, 240, 255, 0.3);
-      padding: 4px 12px;
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 6px 14px;
       border-radius: 20px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .welcome-hero h1 {
       margin: 0;
-      font-size: 22px;
-      letter-spacing: 3px;
+      font-size: clamp(20px, 5.2vw, 28px);
+      line-height: 1.2;
+      letter-spacing: 2px;
       font-weight: 700;
       text-transform: uppercase;
       background: linear-gradient(90deg, #ffffff, #00f0ff, #ff4dc4);
@@ -104,10 +114,10 @@
       text-shadow: 0 0 24px rgba(0, 240, 255, 0.25);
     }
     .welcome-hero p {
-      margin: 4px 0 0;
-      font-size: 11px;
+      margin: 6px 0 0;
+      font-size: clamp(12px, 3.2vw, 14px);
       color: var(--text-muted);
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
     }
 
     @keyframes floatHero {
@@ -117,79 +127,83 @@
 
     .lang-bar {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
       z-index: 120;
       display: flex;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 12px;
     }
     .lang-btn {
       width: auto !important;
+      min-height: 36px !important;
       margin: 0 !important;
-      padding: 5px 9px !important;
-      font-size: 11px !important;
-      border-radius: 7px !important;
+      padding: 6px 11px !important;
+      font-size: 13px !important;
+      border-radius: 8px !important;
       background: transparent !important;
       border: 1px solid transparent !important;
       color: var(--text-muted) !important;
     }
     .lang-btn.active {
       background: var(--accent-soft) !important;
-      border-color: rgba(0, 240, 255, 0.45) !important;
+      border-color: rgba(0, 240, 255, 0.5) !important;
       color: var(--accent) !important;
     }
 
     .auth-box {
       width: 100%;
-      max-width: 390px;
-      border-radius: 14px;
-      padding: 20px;
+      max-width: 440px;
+      border-radius: 16px;
+      padding: 22px 20px;
       box-sizing: border-box;
       z-index: 95;
-      max-height: 78vh;
+      max-height: calc(100dvh - 185px);
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .auth-box h2 {
       text-align: center;
       margin-top: 0;
-      font-size: 13px;
+      margin-bottom: 12px;
+      font-size: clamp(14px, 3.8vw, 16px);
       text-transform: uppercase;
       letter-spacing: 2px;
       color: var(--accent);
       border-bottom: 1px solid var(--glass-border);
-      padding-bottom: 8px;
+      padding-bottom: 10px;
     }
     .auth-box label {
       display: block;
-      font-size: 11px;
+      font-size: 13px;
       color: var(--text-muted);
-      margin-bottom: 4px;
-      margin-top: 8px;
+      margin-bottom: 6px;
+      margin-top: 10px;
     }
 
     input, select, button {
       width: 100%;
-      background: rgba(8, 12, 18, 0.65);
+      min-height: 44px;
+      background: rgba(8, 12, 18, 0.72);
       border: 1px solid var(--glass-border);
       color: var(--text-main);
-      padding: 8px 10px;
+      padding: 10px 12px;
       font-family: inherit;
-      font-size: 12px;
-      border-radius: 8px;
+      font-size: 15px;
+      border-radius: 10px;
       box-sizing: border-box;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
       outline: none;
       transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     input:focus, select:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.15);
+      box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.18);
     }
     input[type="color"] {
-      padding: 2px 4px;
-      height: 32px;
+      padding: 4px 6px;
+      height: 44px;
       cursor: pointer;
     }
 
@@ -230,8 +244,9 @@
 
     .auth-switch {
       text-align: center;
-      font-size: 11px;
-      margin-top: 10px;
+      font-size: 13px;
+      padding: 6px 4px;
+      margin-top: 8px;
       cursor: pointer;
       color: var(--text-muted);
       transition: color 0.2s;
@@ -240,62 +255,70 @@
 
     .brand-footer {
       position: fixed;
-      bottom: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom));
       text-align: center;
-      font-size: 10px;
+      font-size: 12px;
       color: var(--text-muted);
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       z-index: 95;
+      padding: 0 12px;
     }
     .brand-footer a { color: var(--accent); text-decoration: none; }
 
     #game-ui { display: none; }
 
     #toggle-panel-btn {
-      position: absolute;
-      top: 12px;
-      right: 12px;
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
       z-index: 30;
       width: auto !important;
-      display: inline-block !important;
-      padding: 7px 14px;
-      font-size: 12px;
-      border-radius: 10px;
+      min-height: 44px;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+      font-size: 14px;
+      border-radius: 12px;
+      margin: 0;
     }
 
     #info-status {
-      position: absolute;
-      top: 12px;
-      left: 12px;
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      max-width: calc(100vw - 135px);
       color: var(--text-main);
-      font-size: 11px;
+      font-size: clamp(12px, 3.2vw, 13px);
       line-height: 1.45;
-      padding: 8px 14px;
-      border-radius: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
       pointer-events: none;
       z-index: 10;
+      word-wrap: break-word;
     }
 
     #math-panel {
-      position: absolute;
-      top: 54px;
-      right: 12px;
-      width: 272px;
-      border-radius: 14px;
-      padding: 12px;
+      position: fixed;
+      top: calc(64px + env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      width: min(340px, calc(100vw - 24px));
+      border-radius: 16px;
+      padding: 14px;
       z-index: 20;
       transition: opacity 0.25s ease, transform 0.25s ease;
-      max-height: 84vh;
+      max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
     #math-panel.hidden { display: none !important; }
 
     #math-panel h3 {
-      font-size: 11px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--text-muted);
-      margin: 10px 0 6px;
+      margin: 12px 0 8px;
     }
 
     .collapsible-header {
@@ -304,11 +327,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      min-height: 44px;
       background: var(--glass-surface);
-      padding: 8px 10px;
-      border-radius: 8px;
-      margin-bottom: 6px;
-      font-size: 11px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -320,28 +344,51 @@
       background: rgba(255, 255, 255, 0.08);
     }
     .collapsible-header:active { transform: scale(0.99); }
-    .collapsible-content { display: none; margin-bottom: 8px; }
+    .collapsible-content { display: none; margin-bottom: 10px; }
     .collapsible-content.open { display: block; }
 
     .control-group {
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       background: rgba(0, 0, 0, 0.25);
-      padding: 8px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+    label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
 
     .turn-indicator {
       font-weight: 700;
-      font-size: 12px;
-      padding: 7px;
-      border-radius: 8px;
+      font-size: 14px;
+      padding: 10px;
+      border-radius: 10px;
       text-align: center;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       background: rgba(0, 0, 0, 0.35);
       border: 1px solid var(--glass-border);
       letter-spacing: 0.8px;
+    }
+
+    /* ADAPTACIÓN ESPECÍFICA PARA PANTALLAS MÓVILES Y TABLETS */
+    @media (max-width: 600px) {
+      #auth-screen {
+        justify-content: flex-start;
+        padding-top: calc(62px + env(safe-area-inset-top));
+      }
+      .auth-box {
+        max-width: 100%;
+        padding: 18px 16px;
+        max-height: calc(100dvh - 175px);
+      }
+      #math-panel {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        top: calc(66px + env(safe-area-inset-top));
+      }
+      #info-status {
+        padding: 8px 11px;
+        max-width: calc(100vw - 122px);
+      }
     }
 
     /* MODO CLARO MATE TRANSLÚCIDO */
@@ -441,7 +488,7 @@
         <input type="text" id="opponentNameInput" value="Piloto Vega 🛸">
       </div>
 
-      <div style="font-size:10px; color:#ffd07a; margin-bottom:6px;">
+      <div style="font-size:12px; color:#ffd07a; margin:8px 0;">
         <span data-i18n="fleetIdLabel">ID Único de Flota:</span> <span id="userGeneratedID" style="font-weight:bold; color:#00f0ff;">GEN-0000</span>
       </div>
 
@@ -482,7 +529,7 @@
         <input type="text" id="webRoomInput" placeholder="SALA123">
         <button class="btn-primary" onclick="initWebConnection('host')" data-i18n="createRoomBtn">Crear Sala Web (Host)</button>
         <button onclick="initWebConnection('join')" style="border-color:rgba(255,77,196,0.5); color:#ff80d5;" data-i18n="joinRoomBtn">Unirse a Sala Web (Guest)</button>
-        <div id="webStatusLabel" style="font-size:10px; color:#00ffaa; margin-top:4px; text-align:center;"></div>
+        <div id="webStatusLabel" style="font-size:12px; color:#00ffaa; margin-top:6px; text-align:center;"></div>
       </div>
 
       <button class="btn-primary" onclick="startSelectedGameMode()" id="startModeBtn" style="margin-top:12px;" data-i18n="startMatchBtn">Iniciar Nueva Partida Estelar</button>
@@ -506,7 +553,7 @@
 
     <div id="math-panel" class="glass-panel">
       <div id="turnDisplay" class="turn-indicator">TURNO: SIRIUS</div>
-      <div id="timerDisplay" style="text-align:center; font-size:11px; margin-bottom:8px; color:#00ffaa; display:none;">
+      <div id="timerDisplay" style="text-align:center; font-size:13px; font-weight:600; margin-bottom:10px; color:#00ffaa; display:none;">
         <span data-i18n="timeLabel">TIEMPO:</span> <span id="timeLeft">30</span>s
       </div>
 
@@ -555,7 +602,7 @@
       </div>
       <div id="adminSubpanel" class="collapsible-content">
         <div class="control-group">
-          <div style="font-size:10px; margin-bottom:8px; color:#ff80d5; border-bottom:1px solid var(--glass-border); padding-bottom:6px;">
+          <div style="font-size:12px; line-height:1.5; margin-bottom:10px; color:#ff80d5; border-bottom:1px solid var(--glass-border); padding-bottom:8px;">
             <span data-i18n="lblPilot">Piloto:</span> <span id="adminProfileName">Invitado</span><br>
             ID: <span id="adminProfileID" style="color:var(--accent);">N/A</span><br>
             <span data-i18n="lblRank">Rango:</span> <span id="adminRankDisplay">Novato</span>
@@ -564,11 +611,11 @@
           <input type="password" id="userNewPass" data-i18n-ph="phNewPass" placeholder="Nueva contraseña">
           <button onclick="userChangePassword()" data-i18n="btnUpdatePass">Actualizar Contraseña</button>
 
-          <label style="margin-top:8px;" data-i18n="lblAdminPanel">Panel de Administrador:</label>
+          <label style="margin-top:10px;" data-i18n="lblAdminPanel">Panel de Administrador:</label>
           <select id="adminUserSelect"></select>
           <button class="btn-danger" onclick="adminDeleteSelectedAccount()" data-i18n="btnDeleteSelAcc">Eliminar Cuenta Seleccionada</button>
 
-          <hr style="border:0; border-top:1px solid var(--glass-border); margin: 8px 0;">
+          <hr style="border:0; border-top:1px solid var(--glass-border); margin: 10px 0;">
           <button class="btn-danger" onclick="userDeleteOwnAccount()" data-i18n="btnDeleteOwnAcc">Eliminar Mi Cuenta</button>
           <button onclick="handleLogout()" data-i18n="btnLogout">Cerrar Sesión</button>
         </div>
@@ -590,7 +637,7 @@
         <button class="btn-primary" onclick="movePieceUI()" data-i18n="btnExecMove">Ejecutar Movimiento</button>
       </div>
 
-      <div style="text-align:center; font-size:9px; color:var(--text-muted); margin-top:10px; border-top:1px solid var(--glass-border); padding-top:6px;">
+      <div style="text-align:center; font-size:11px; color:var(--text-muted); margin-top:12px; border-top:1px solid var(--glass-border); padding-top:8px;">
         Multiversolabs.space © 2026
       </div>
     </div>
@@ -1763,10 +1810,10 @@
       const canvas = document.createElement('canvas');
       canvas.width = 128; canvas.height = 128;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#00f0ff'; ctx.font = 'Bold 70px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00f0ff'; ctx.font = 'Bold 74px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(text, 64, 64);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true }));
-      sprite.scale.set(0.6, 0.6, 1);
+      sprite.scale.set(0.65, 0.65, 1);
       return sprite;
     }
 
@@ -1804,15 +1851,15 @@
       }
 
       const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = showRefreshBtn ? 224 : 184;
+      canvas.width = 560;
+      canvas.height = showRefreshBtn ? 248 : 204;
       const ctx = canvas.getContext('2d');
 
       // Fondo mate translúcido degradado
       const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      bgGrad.addColorStop(0, 'rgba(20, 27, 38, 0.86)');
-      bgGrad.addColorStop(1, 'rgba(10, 14, 20, 0.90)');
-      drawRoundedRect(ctx, 6, 6, canvas.width - 12, canvas.height - 12, 18);
+      bgGrad.addColorStop(0, 'rgba(20, 27, 38, 0.90)');
+      bgGrad.addColorStop(1, 'rgba(10, 14, 20, 0.94)');
+      drawRoundedRect(ctx, 8, 8, canvas.width - 16, canvas.height - 16, 20);
       ctx.fillStyle = bgGrad;
       ctx.fill();
 
@@ -1829,16 +1876,16 @@
 
       // Borde mate con acento
       ctx.strokeStyle = colorHex;
-      ctx.lineWidth = 3;
-      drawRoundedRect(ctx, 6, 6, canvas.width - 12, canvas.height - 12, 18);
+      ctx.lineWidth = 4;
+      drawRoundedRect(ctx, 8, 8, canvas.width - 16, canvas.height - 16, 20);
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.fillStyle = colorHex;
-      ctx.font = 'bold 21px sans-serif';
-      ctx.fillText(sender, 256, 38);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(sender, canvas.width / 2, 44);
 
-      ctx.font = '15px sans-serif';
+      ctx.font = '18px sans-serif';
       ctx.fillStyle = '#e6f4f8';
 
       const words = message.split(' ');
@@ -1847,7 +1894,7 @@
 
       words.forEach(w => {
         const testLine = currentLine + w + ' ';
-        if (ctx.measureText(testLine).width > 430) {
+        if (ctx.measureText(testLine).width > 480) {
           lines.push(currentLine.trim());
           currentLine = w + ' ';
         } else {
@@ -1856,26 +1903,29 @@
       });
       if (currentLine.trim()) lines.push(currentLine.trim());
 
-      const startY = 74;
+      const startY = 84;
       lines.forEach((line, index) => {
-        ctx.fillText(line, 256, startY + (index * 22));
+        ctx.fillText(line, canvas.width / 2, startY + (index * 26));
       });
 
       if (showRefreshBtn) {
-        drawRoundedRect(ctx, 146, canvas.height - 48, 220, 32, 10);
-        ctx.fillStyle = 'rgba(0, 240, 255, 0.2)';
+        drawRoundedRect(ctx, 150, canvas.height - 56, 260, 38, 12);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.65)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.75)';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(t('newMatchCanvas'), 256, canvas.height - 27);
+        ctx.font = 'bold 15px sans-serif';
+        ctx.fillText(t('newMatchCanvas'), canvas.width / 2, canvas.height - 32);
       }
 
       const texture = new THREE.CanvasTexture(canvas);
       activeChatSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-      activeChatSprite.scale.set(4.2, showRefreshBtn ? 1.85 : 1.45, 1);
+      const isCompactScreen = window.innerWidth < 600;
+      const scaleW = isCompactScreen ? 4.8 : 4.4;
+      const scaleH = showRefreshBtn ? (isCompactScreen ? 2.12 : 1.95) : (isCompactScreen ? 1.75 : 1.6);
+      activeChatSprite.scale.set(scaleW, scaleH, 1);
       activeChatSprite.position.set(0, 2.8, 0);
       scene.add(activeChatSprite);
     }
